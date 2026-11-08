@@ -41289,6 +41289,56 @@ local function initImportedFeatures()
     local onJobStop = {}
     local onFarmChange
     local kaitunRuntime={}
+    -- BEGIN GENERATED JOB HEALTH
+    kaitunRuntime.Health = (function()
+        -- Pure local bookkeeping; this module never starts tasks or touches Roblox services.
+        local JobHealth = {}
+        function JobHealth.new(clock)
+            local records = {}
+            local api = {}
+            function api.Start(name, generation)
+                records[name] = {Name=name, Generation=generation, Status="running", StartedAt=clock(),
+                    UpdatedAt=clock(), Attempts=0, ConsecutiveErrors=0, TotalErrors=0}
+            end
+            function api.Result(name, generation, ok, failure)
+                local record = records[name]
+                if not record or record.Generation~=generation or record.Status=="stopped" then return nil end
+                record.Attempts+=1
+                record.UpdatedAt=clock()
+                if ok then
+                    record.ConsecutiveErrors=0
+                    record.Status="running"
+                else
+                    record.ConsecutiveErrors+=1
+                    record.TotalErrors+=1
+                    record.Status="retrying"
+                    record.LastError=tostring(failure):sub(1,400)
+                end
+                return record.ConsecutiveErrors
+            end
+            function api.Stop(name, reason)
+                local record = records[name]
+                if not record or record.Status=="stopped" then return end
+                record.Status="stopped"
+                record.UpdatedAt=clock()
+                record.StoppedAt=clock()
+                record.Reason=tostring(reason or "Parado")
+            end
+            function api.Snapshot()
+                local list = {}
+                for _, record in pairs(records) do
+                    local copy = table.clone(record)
+                    copy.Elapsed=math.max(0,(record.StoppedAt or clock())-record.StartedAt)
+                    list[#list+1]=copy
+                end
+                table.sort(list,function(a,b)return a.Name<b.Name end)
+                return list
+            end
+            return api
+        end
+        return JobHealth
+    end)().new(os.clock)
+    -- END GENERATED JOB HEALTH
     local modeControl
     local progressTracker
     local gates = shared._XerecaCommandGates
@@ -41581,6 +41631,7 @@ local function initImportedFeatures()
     local function stopJob(name,reason)
         local priorContext=stopLedger.Context
         local why=reason or stopLedger.Pending[name]or stopLedger.Context or "Desativado pelo controle"
+        kaitunRuntime.Health.Stop(name,why)
         if jobs[name]then stopLedger.Record(name,why)end
         stopLedger.Pending[name]=nil;stopLedger.Context=why
         fastAttackApi:ReleaseCombat(name)
@@ -41600,25 +41651,33 @@ local function initImportedFeatures()
         end
         if not active or destroyed then return end
         local generation=generations[name]
+        kaitunRuntime.Health.Start(name,generation)
         jobs[name]=task.defer(function()
             if name:sub(1,7)~="button." then requestOwners[coroutine.running()]={Name=name,Generation=generation} end
             local errors=0
             while active and not destroyed and generations[name]==generation do
                 local ok,err=xpcall(fn,function(e) return debug.traceback(tostring(e),2) end)
+                -- A callback may yield across Stop/Restart. Its result belongs to the old generation.
+                if not active or destroyed or generations[name]~=generation then break end
+                kaitunRuntime.Health.Result(name,generation,ok,err)
                 if not ok then
                     errors=errors+1
                     debugLog("ERROR","job."..name,err)
                     if errors==1 then notify({Title=name,Text=tostring(err):sub(1,160)}) end
                     -- Exit after repeated failures instead of silently spinning forever.
                     if errors>=3 then
-                        if controls[name] then stopLedger.Pending[name]="Falha após 3 erros consecutivos";controls[name].Set(false) end
+                        local reason="Falha após 3 erros consecutivos"
+                        if controls[name] then stopLedger.Pending[name]=reason;controls[name].Set(false)
+                        else stopJob(name,reason) end
                         break
                     end
                 else errors=0 end
                 if not active or destroyed or generations[name]~=generation then break end
-                task.wait(name=="ESP" and options.LightMode and math.max(interval,3) or interval)
+                local delay=name=="ESP" and options.LightMode and math.max(interval,3) or interval
+                -- Failed work retries at 1s, then 2s; healthy work keeps its original cadence.
+                task.wait(errors>0 and math.max(delay,2^(errors-1)) or delay)
             end
-            if generations[name]==generation then jobs[name]=nil; stopMove(name) end
+            if generations[name]==generation then stopJob(name,"Tarefa encerrada") end
         end)
     end
     local function toggleJob(page, label, key, interval, fn)
@@ -44666,9 +44725,9 @@ local bring=initMissionBring()
     button(Settings,"Parar funções importadas",stopAll)
     addLabel(Settings,"Portes Cokka/Matsune: funções ativadas somente pelos controles. Contratos do jogo e coordenadas precisam de validação no cliente.")
     report("startup",supported and "target game detected" or "UI available; target game unavailable")
-    return {GetCompatibility=compatibility.Get,CheckCompatibility=compatibility.Read,GetStopSummary=stopLedger.Get,IsLightMode=function()return options.LightMode end,SetLightMode=function(v)options.LightMode=v==true end,StopAll=stopAll,ResetProgress=progressTracker.Reset,GetState=function()
+    return {GetJobHealth=kaitunRuntime.Health.Snapshot,GetCompatibility=compatibility.Get,CheckCompatibility=compatibility.Read,GetStopSummary=stopLedger.Get,IsLightMode=function()return options.LightMode end,SetLightMode=function(v)options.LightMode=v==true end,StopAll=stopAll,ResetProgress=progressTracker.Reset,GetState=function()
         local running={};for name in pairs(jobs) do running[#running+1]=name end;table.sort(running)
-        return {Kaitun=kaitunRuntime.API.GetState(),WaterWalk=waterWalk.GetState(),Stops=stopLedger.Get(),Compatibility=compatibility.Get(),Extra=table.clone(extraState),Webhook=hubWebhook.GetState(),Sea=seaIndex(),Active=active,SupportedGame=supported,Mode=options.Mode,AutoEquip=options.AutoEquip,Progress=progressTracker.GetState(),Attack=table.clone(attackState),TweenSpeed=options.Speed,Bring=bring.GetState(),Jobs=running,Flags=table.clone(flags),Farm=table.clone(farmStatus),FastAttack=fastAttackApi:GetState(),FirstSea=table.clone(firstSeaState),LevelFarm=table.clone(levelState),QuestRuntime=questRuntime.GetState(),Preload=preload.GetState(),Movement={Distance=moveRoot and moveTarget and (moveRoot.Position-moveTarget.Position).Magnitude or 0,ActualSpeed=actualSpeed,Backend="physics_path",Phase=movementPhase,Rebases=movementRebases,Owner=moveOwner,Suspended=motionState~=nil,Holding=motionState and motionState.Holding==true or false,Anchored=moveRoot and moveRoot.Anchored or false,Destination=moveTarget and moveTarget.Position or nil,FixedFarm=options.FixedFarm}}
+        return {JobHealth=kaitunRuntime.Health.Snapshot(),Kaitun=kaitunRuntime.API.GetState(),WaterWalk=waterWalk.GetState(),Stops=stopLedger.Get(),Compatibility=compatibility.Get(),Extra=table.clone(extraState),Webhook=hubWebhook.GetState(),Sea=seaIndex(),Active=active,SupportedGame=supported,Mode=options.Mode,AutoEquip=options.AutoEquip,Progress=progressTracker.GetState(),Attack=table.clone(attackState),TweenSpeed=options.Speed,Bring=bring.GetState(),Jobs=running,Flags=table.clone(flags),Farm=table.clone(farmStatus),FastAttack=fastAttackApi:GetState(),FirstSea=table.clone(firstSeaState),LevelFarm=table.clone(levelState),QuestRuntime=questRuntime.GetState(),Preload=preload.GetState(),Movement={Distance=moveRoot and moveTarget and (moveRoot.Position-moveTarget.Position).Magnitude or 0,ActualSpeed=actualSpeed,Backend="physics_path",Phase=movementPhase,Rebases=movementRebases,Owner=moveOwner,Suspended=motionState~=nil,Holding=motionState and motionState.Holding==true or false,Anchored=moveRoot and moveRoot.Anchored or false,Destination=moveTarget and moveTarget.Position or nil,FixedFarm=options.FixedFarm}}
     end}
 end
 
@@ -44865,6 +44924,11 @@ local function debugReportText()
         "Preload: "..tostring(snapshot.Preload and snapshot.Preload.Rows).." registros | mar: "..tostring(snapshot.Preload and snapshot.Preload.Sea),
         "Missão: "..tostring(farm.QuestSource).." | spawn: "..tostring(farm.SpawnSource),
         "Interface: "..tostring(state).." | aberta: "..tostring(isUIOpen).." | descarregada: "..tostring(destroyed)}
+    rows[#rows+1]="Tarefas da sessão (parada não confirma conclusão do objetivo):"
+    for _,record in ipairs(snapshot.JobHealth or {})do
+        rows[#rows+1]=string.format("%s | %s | ciclos %d | erros %d | %s",record.Name,record.Status,
+            record.Attempts,record.TotalErrors,record.Reason or "")
+    end
     return table.concat(rows,"\n")
 end
 local function refreshDebugPanel()
@@ -44928,6 +44992,7 @@ end)
 addBtn(Settings, "KILL / Descarregar script", unload)
 
 local UILib = {
+    Version = "2.0.0",
     UIBackend = "WindUI",
     BackupCommit = "d126b5eef5ac1a7d27fd910d0f962b53b53e8659",
     Kill = function() unload() end,
@@ -44979,6 +45044,57 @@ local function initProductivity(api)
         if stopLedger then stopLedger.Context=priorReason end
     end
     api.StopAll=stopEverything
+    local function initSessionOverview()
+        addSection(Home,"Central da sessão • 2.0.0")
+        addLabel(Home,"Ajuste o farm na aba Farm e inicie pelo controle original. Carregar o hub nunca inicia uma automação.")
+        local summary=addLabel(Home,"")
+        local taskSummary=addLabel(Home,"")
+        local lastSummary,lastTasks
+        local function navigate(name)
+            local page=seaTabPages[name]
+            local tab=page and fluentTabs[page]
+            if tab then setOpen(true);FluentWindow:SelectTab(tab._XerecaIndex)
+            else notify({Title="Navegação",Text="Esta aba não está disponível neste mar."}) end
+        end
+        addBtn(Home,"Abrir Level Farm",function()navigate("Farm")end)
+        addBtn(Home,"Abrir Kaitun",function()navigate("Kaitun")end)
+        addBtn(Home,"Abrir progresso e metas",function()navigate("Progresso")end)
+        addBtn(Home,"Verificar ambiente da sessão",function()
+            local result=runDebug();local failures=0
+            for _,check in ipairs(result.Checks)do if not check.Passed then failures+=1 end end
+            notify({Title="Ambiente",Text=tostring(#result.Checks).." verificações locais; "..tostring(failures).." pontos para conferir. Não confirma dano ou recompensas."})
+        end)
+        addBtn(Home,"Parar tudo nesta sessão",stopEverything)
+        local function refresh()
+            local state=importedFeatures.GetState()
+            local progress=state.Progress or {}
+            local movement=state.Movement or {}
+            local farm=state.Farm or {}
+            local rows,errors={},0
+            for _,record in ipairs(state.JobHealth or {})do
+                if record.Status~="stopped" then
+                    rows[#rows+1]=(stopLedger.Names[record.Name] or record.Name).." • "..(record.Status=="retrying" and "aguardando nova tentativa" or "em execução")
+                end
+                if record.LastError then errors+=1 end
+            end
+            local text="Conta: "..LocalPlayer.Name.." • Mar: "..tostring(state.Sea or "não identificado")..
+                "\nNível: "..tostring(progress.Level or "—").." • Modo: "..tostring(state.Mode)..
+                "\nFarm: "..tostring(farm.Phase or "idle").." • Movimento: "..tostring(movement.Phase or "idle")..
+                "\nTarefas ativas: "..tostring(#rows).." • Tarefas com falha registrada: "..tostring(errors)
+            local tasks=#rows>0 and table.concat(rows,"\n") or "Nenhuma tarefa ativa. Escolha uma função para começar."
+            if text~=lastSummary then summary.Text=text;lastSummary=text end
+            if tasks~=lastTasks then taskSummary.Text=tasks;lastTasks=tasks end
+        end
+        local last=0
+        bind(game:GetService("RunService").Heartbeat,function()
+            if destroyed or not Main.Visible then return end
+            if os.clock()-last<(importedFeatures.IsLightMode() and 4 or 1)then return end
+            last=os.clock();refresh()
+        end,"session.overview")
+        api.GetJobHealth=importedFeatures.GetJobHealth
+        refresh()
+    end
+    initSessionOverview()
     local function finite(value) return type(value)=="number" and value==value and math.abs(value)<math.huge end
     local function normalizedPosition(object)
         local vp=viewport();local p=object.Position
@@ -45182,7 +45298,7 @@ local function initProductivity(api)
     addBtn(Settings,"Parar todas as automações",stopEverything)
     local reportWindow,reportBox
     local function debugExport()
-        local rows={"XERECA HUB | relatório local | produtividade-v1","UI: "..tostring(api.UIBackend).." | PlaceId: "..tostring(game.PlaceId),api:GetDebugReport(),"","LOGS (até 100):"}
+        local rows={"XERECA HUB 2.0.0 | relatório local | sessão-v2","UI: "..tostring(api.UIBackend).." | PlaceId: "..tostring(game.PlaceId),api:GetDebugReport(),"","LOGS (até 100):"}
         for _,entry in ipairs(api:GetDebugLog())do rows[#rows+1]=string.format("[%.2f] [%s] %s: %s",entry.Time,entry.Level,entry.Event,entry.Detail)end
         return table.concat(rows,"\n")
     end

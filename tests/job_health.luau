@@ -1,0 +1,26 @@
+local Health = require("../RobloxUILibrary/JobHealth")
+local now=0
+local health=Health.new(function()return now end)
+assert(#health.Snapshot()==0,"loading must not start jobs")
+health.Start("Farm",1)
+now=2
+assert(health.Result("Farm",1,false,"failed")==1)
+local snapshot=health.Snapshot()
+assert(snapshot[1].Status=="retrying" and snapshot[1].Elapsed==2)
+snapshot[1].Status="corrupted"
+assert(health.Snapshot()[1].Status=="retrying","snapshot must be detached")
+assert(health.Result("Farm",1,true)==0)
+assert(health.Snapshot()[1].TotalErrors==1,"success must preserve error history")
+health.Stop("Farm","Parada geral")
+now=99
+assert(health.Snapshot()[1].Elapsed==2,"stopped time must not keep increasing")
+assert(health.Result("Farm",1,false,"late")==nil,"ignore stopped results")
+health.Start("Farm",2)
+assert(health.Result("Farm",1,false,"stale")==nil,"ignore old generation")
+assert(health.Snapshot()[1].Attempts==0)
+health.Result("Farm",2,false,string.rep("a",1000))
+assert(#health.Snapshot()[1].LastError==400,"bound error storage")
+health.Stop("Farm","first reason")
+health.Stop("Farm","second reason")
+assert(health.Snapshot()[1].Reason=="first reason","stop is idempotent")
+print("Job health: generations, history, snapshots, elapsed time and limits passed")
