@@ -6,6 +6,7 @@ import tempfile
 root=Path(__file__).resolve().parents[1]
 luau=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else Path('luau')
 compiler=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else luau.with_name('luau-compile')
+subprocess.run([sys.executable,str(root/'tests/run_pc.py'),str(luau),str(compiler)],check=True)
 subprocess.run([sys.executable,str(root/'tests/run_kaitun.py'),str(luau),str(compiler)],check=True)
 subprocess.run([sys.executable,str(root/'scripts/sync_job_health.py'),'--check'],check=True)
 subprocess.run([str(compiler),'-O0','--null',str(root/'main.lua')],check=True)
