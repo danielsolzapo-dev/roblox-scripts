@@ -1,5 +1,5 @@
 -- XERECA entry point: visible download/compile/startup diagnostics.
-local build = "93dccb2213500fd1766e14f40a34dcccafeb7fc2"
+local build = "e8d4eeda262f80952b001207441d47c835326d1e"
 local sourceUrl = "https://raw.githubusercontent.com/danielsolzapo-dev/roblox-scripts/" .. build .. "/RobloxUILibrary/Standalone.client.luau"
 local Players = game:GetService("Players")
 local player = Players.LocalPlayer
