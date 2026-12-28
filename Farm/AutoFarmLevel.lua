@@ -103,6 +103,7 @@ onFarmLevel=function(enabled)
         end
         local snowBandits=mission.NaemQuest=="SnowQuest" and mission.LevelQuest==1
         local lastCombatPoint,pointHeight
+        local formation={slots={}}
         local route=mission.patrol
         local index,nextMove=1,0
         local desert=mission.NameMon=="Desert Officer"
@@ -148,6 +149,7 @@ onFarmLevel=function(enabled)
                 end
             end
             if not enemy then
+                formation={slots={}}
                 if desert and lastCombatPoint and not desertGround(lastCombatPoint.Position-Vector3.new(0,pointHeight,0)) then
                     lastCombatPoint=nil
                 end
@@ -186,36 +188,42 @@ onFarmLevel=function(enabled)
                 obstacles.FilterDescendantsInstances={character,enemies}
                 local center
                 local previous=part.Position
+                local grouped=not boss and bringEnabled and bringLimit>1
+                local rejected=false
+                if grouped then
+                    local old=formation.point
+                    if old and (old-previous).Magnitude<=16
+                        and hub.safeFarmFloor(old,obstacles,inArea)
+                        and ((old-previous).Magnitude<0.1 or not workspace:Raycast(previous,old-previous,obstacles)) then
+                        center=old
+                    else
+                        center=hub.combatCenter(previous,obstacles,inArea)
+                        formation={point=center,slots={}}
+                    end
+                else
+                    formation={slots={}}
+                end
                 local function validTarget()
-                    if not boss and part.Parent==enemy and (part.Position-previous).Magnitude>24 then
+                    if rejected or not fighting() or enemy.Parent~=enemies or part.Parent~=enemy
+                        or life.Parent~=enemy or life.Health<=0 then return false end
+                    if grouped~=(not boss and bringEnabled and bringLimit>1) then return false end
+                    local p=part.Position
+                    if not boss and ((p-previous).Magnitude>24 or (center and (p-center).Magnitude>22)) then
+                        rejected=true
                         skippedNPCs[enemy]={untilTime=os.clock()+3,life=life,hp=life.Health}
                         return false
                     end
-                    previous=part.Position
-                    return fighting() and enemy.Parent==enemies and part.Parent==enemy
-                        and life.Parent==enemy and life.Health>0 and inArea(part.Position)
+                    previous=p
+                    return inArea(p)
                 end
                 status("Indo até "..enemy.Name)
                 local function above()
-                    local p=part.Position
-                    if not boss and bringEnabled and bringLimit>1 then
-                        if not center or (p-center).Magnitude>13 then
-                            center=hub.combatCenter(p,obstacles,inArea)
-                        end
-                        p=center
-                    else
-                        center=nil
-                    end
-                    return CFrame.new(p+Vector3.new(0,hub.farmHeight(),0))
+                    return CFrame.new((center or part.Position)+Vector3.new(0,hub.farmHeight(),0))
                 end
                 local function follow()
-                    if not validTarget() and fighting() then
-
-                        hub.stopFarmMotion(root)
-                        return
-                    end
                     if not validTarget() then
-                        hoverStep=nil
+                        if hoverStep==follow then hoverStep=nil end
+                        if fighting() then hub.stopFarmMotion(root) end
                         return
                     end
                     hub.stopFarmMotion(root)
@@ -238,14 +246,14 @@ onFarmLevel=function(enabled)
                         hoverStep=follow
                         hub.farmFollow,hub.farmEnemy=follow,enemy
                         follow()
-                        if not boss and bringEnabled and validTarget() then
-                            if center and not part.Anchored and (part.Position-center).Magnitude>1.5
+                        if center and validTarget() then
+                            if not part.Anchored and (part.Position-center).Magnitude>1.5
                                 and not workspace:Raycast(part.Position,center-part.Position,obstacles)
                                 and hub.safeFarmFloor(center,obstacles,inArea) then
                                 part.CFrame=part.CFrame+(center-part.Position)
                                 hub.stopFarmMotion(part)
                             end
-                            bringSameType(enemies,enemy,center and {Position=center} or part,inArea,obstacles)
+                            bringSameType(enemies,enemy,{Position=center},inArea,obstacles,formation.slots)
                         end
                         local tool=(hub.findMelee and (hub.findMelee(hub.preferredStyle) or hub.findMelee())) or meleeIn(character) or meleeIn(player:FindFirstChildOfClass("Backpack"))
                         if not tool then return status("Melee ausente no personagem e na mochila") end

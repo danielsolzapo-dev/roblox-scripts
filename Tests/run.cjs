@@ -32,6 +32,7 @@ local function fighting()return true end
 local function inArea()return true end
 local hoverStep,lastCombatPoint,pointHeight
 local obstacles={}
+local formation={slots={}}
 wall=true
 assert(hub.combatCenter(vector.zero,obstacles,inArea).X==-8)
 water=true
@@ -48,17 +49,36 @@ npcHeight=20
 root.Position=vector.create(100,0,0)
 follow()
 assert(root.CFrame.Position.Y==20 and root.AssemblyLinearVelocity==vector.zero)
+part.Position=vec(15,0,0)
+follow()
+assert(root.CFrame.Position.X==0)
+bringEnabled=false
+assert(not validTarget())
+bringEnabled=true
 part.Position=root.Position
 follow()
 assert(skippedNPCs[enemy] and root.CFrame.Position.X==0)
 part.Position=vector.zero
+do
+part.Position=vec(8,0,0)
+${section('local center','local watch={}')}
+follow()
+assert(root.CFrame.Position.X==0)
+part.Position=vec(16,0,0)
+follow()
+assert(root.CFrame.Position.X==0)
+part.Position=vec(23,0,0)
+assert(not validTarget())
+part.Position=vector.zero
+assert(not validTarget())
+end
 local list={}
 function enemies:GetChildren()return list end
 for i=1,5 do
  local body={Position=vector.create(i+10,0,0),IsA=function()return true end}
  list[i]={Name="NPC",body=body,FindFirstChild=function()return body end,FindFirstChildOfClass=function()return life end}
 end
-bringSameType(enemies,enemy,part,inArea,obstacles)
+bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
 for i,n in list do
  local p=n.body.CFrame.Position
  assert(p.Magnitude>6.9)
@@ -67,8 +87,26 @@ for i,n in list do
 end\nfor _,n in list do n.body.CFrame=nil
 end
 list[1],list[5]=list[5],list[1]
-bringSameType(enemies,enemy,part,inArea,obstacles)
+bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
 for _,n in list do assert(n.body.CFrame==nil) end
+-- Retirada, reposição e limite sem redistribuir sobreviventes.
+local removed=table.remove(list,3)
+bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
+assert(not formation.slots[removed.body])
+for _,n in list do assert(n.body.CFrame==nil) end
+table.insert(list,removed)
+bringLimit=3
+bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
+local total=0
+for _ in pairs(formation.slots) do total+=1 end
+assert(total==2)
+water=true
+bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
+assert(next(formation.slots)==nil)
+water=false wall=true bringLimit=6
+bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
+for _,index in pairs(formation.slots) do assert(index>=3 and index<=5) end
+wall=false
 local FastAttack,Settings,seen={},{},{}
 local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and #hits==2) seen[hits[2][2]]=true end}
 ${section('local swingGroup = 0','function FastAttack:AttackNearest')}

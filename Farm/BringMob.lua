@@ -1,4 +1,4 @@
-local function bringSameType(folder,target,anchor,inArea,params)
+local function bringSameType(folder,target,anchor,inArea,params,slots)
     if not bringEnabled or bringLimit<=1 then return end
     local nearby={}
     for _,npc in ipairs(folder:GetChildren()) do
@@ -17,23 +17,49 @@ local function bringSameType(folder,target,anchor,inArea,params)
             end
         end
     end
-    table.sort(nearby,function(a,b) return a.distance<b.distance end)
+    slots=slots or {}
+    table.sort(nearby,function(a,b)
+        local x,y=slots[a.body],slots[b.body]
+        if (x~=nil)~=(y~=nil) then return x~=nil end
+        if a.distance==b.distance then return hub.bringOrder[a.body]<hub.bringOrder[b.body] end
+        return a.distance<b.distance
+    end)
+    local spots,used,keep={},{},{}
+    -- Geometria independente da quantidade de sobreviventes.
+    for i=1,6 do
+        local a=(i-1)*math.pi/3
+        local offset=Vector3.new(math.cos(a)*8,0,math.sin(a)*8)
+        local p=anchor.Position+offset
+        if inArea(p) and not workspace:Raycast(anchor.Position,offset,params)
+            and hub.safeFarmFloor(p,params,inArea) then spots[i]=p end
+    end
     local count=math.min(#nearby,bringLimit-1)
-
-    for i=#nearby,count+1,-1 do nearby[i]=nil end
-    table.sort(nearby,function(a,b) return hub.bringOrder[a.body]<hub.bringOrder[b.body] end)
-    local radius=7
-    for index=1,count do
-        local entry=nearby[index]
-        local angle=(index-1)/count*math.pi*2
-        local spot=anchor.Position+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
-
-        if (entry.body.Position-spot).Magnitude>1 and inArea(spot)
-            and (not params or (not workspace:Raycast(anchor.Position,spot-anchor.Position,params)
-                and hub.safeFarmFloor(spot,params,inArea))) then
-            entry.body.CFrame=CFrame.lookAt(spot,Vector3.new(anchor.Position.X,spot.Y,anchor.Position.Z))
-            entry.body.AssemblyLinearVelocity=Vector3.zero
-            entry.body.AssemblyAngularVelocity=Vector3.zero
+    for i=1,count do
+        local body=nearby[i].body
+        local index=slots[body]
+        if index and spots[index] and not used[index] then
+            keep[body]=true
+            used[index]=true
+        end
+    end
+    for body in pairs(slots) do
+        if not keep[body] then slots[body]=nil end
+    end
+    for i=1,count do
+        local body=nearby[i].body
+        if not slots[body] then
+            for _,index in ipairs({1,4,2,5,3,6}) do
+                if spots[index] and not used[index] then
+                    slots[body]=index
+                    used[index]=true
+                    break
+                end
+            end
+        end
+        local spot=spots[slots[body]]
+        if spot and (body.Position-spot).Magnitude>2 then
+            body.CFrame=CFrame.lookAt(spot,anchor.Position)
+            hub.stopFarmMotion(body)
         end
     end
 end
