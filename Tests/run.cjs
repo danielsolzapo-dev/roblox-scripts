@@ -3,6 +3,25 @@ const {code:s,output}=require('../build.cjs')
 if(output!==fs.readFileSync('Loader.lua','utf8'))throw Error('Loader desatualizado')
 function section(a,b){let i=s.indexOf(a),j=s.indexOf(b,i);if(i<0||j<0)throw Error(a);return s.slice(i,j)}
 fs.writeFileSync('test.luau',`
+do
+local CFrame={new=function(...)return {...}end}
+${['QuestManager','Sea1','Sea2','Sea3','Result'].map(n=>fs.readFileSync('Quests/'+n+'.lua','utf8')).join('\n')}
+for _,lv in ipairs({59,60,70,74,75,89,90}) do
+    local q=CheckQuest(lv,2753915549)
+    if lv==59 or lv==90 then assert(q.NaemQuest~="DesertQuest") else
+        local bandit=lv<75
+        assert(q.NaemQuest=="DesertQuest" and q.LevelQuest==(bandit and 1 or 2))
+        assert(q.CFrameQuest[1]==920.7219849 and q.CFrameQuest[3]==4203.284668)
+        assert(#q.patrol==4 and q.CFrameMon==q.patrol[1])
+        local seen={}
+        for _,p in ipairs(q.patrol) do
+            assert(#p==12 and not seen[p[1]] and (p[1]<1100)==bandit)
+            seen[p[1]]=true
+        end
+    end
+end
+print("PASS DesertQuest")
+end
 local extraOptions,hub,demo={},{},{}
 ${section('local function activity()', 'task.spawn(')}
 assert(activity()=="Parado")

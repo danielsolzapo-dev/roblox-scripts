@@ -122,7 +122,7 @@ onFarmLevel=function(enabled)
             return name~="water" and name~="sea" and name~="ocean" and hit.Normal.Y>=0.5
         end
         local function inArea(position)
-            if desert then return desertGround(position) end
+            if desert and not desertGround(position) then return false end
             if not route or hub:seaPlace()~=2753915549 then return true end
             for _,point in ipairs(route) do
                 if (point.Position-position).Magnitude<=100 then return true end
