@@ -69,6 +69,8 @@ do
                 local ok,report=pcall(inspectQuest)
                 if not ok then report="Erro no DEBUG • "..tostring(report) end
                 if hub.motionLast then report..="\n"..hub.motionLast end
+                local totals=hub.damageSummary()
+                if totals then report..="\n"..totals end
                 local snapshot=report
                 report="Log local: "..tostring(hub.logPath).."\n"..report
                 if lastReport~=report then

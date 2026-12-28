@@ -7,6 +7,7 @@ onFarmLevel=function(enabled)
         if bossFarmToggle then bossFarmToggle:Set(false,true) end
         resetFarmTargetInfo()
     end
+    hub.endObservation()
     farmRun=farmRun+1
     bosses.visiting,bosses.seeking=nil,nil
     busoOnSpawn=nil
@@ -273,6 +274,7 @@ onFarmLevel=function(enabled)
                         local function transit()
                             if fighting() then hub.stopFarmMotion(root) end
                         end
+                        hub.endObservation()
                         hoverStep=transit
                         tweenToQuest(root,above(),validTarget)
                         if hoverStep==transit then hoverStep=nil end
@@ -335,7 +337,7 @@ onFarmLevel=function(enabled)
                     until not validTarget() or elapsed>=0.22
                 end
                 if hoverStep==follow then hoverStep=nil end
-                if hub.farmFollow==follow then hub.farmFollow,hub.farmEnemy,hub.farmGroup=nil,nil,nil end
+                if hub.farmFollow==follow then hub.endObservation() hub.farmFollow,hub.farmEnemy,hub.farmGroup=nil,nil,nil end
                 hub.farmLog("ALVO",enemy.Name.." | HP final="..life.Health.." | painel oculto="..tostring(questHidden()))
                 if fighting() then hub.stopFarmMotion(root) end
             end

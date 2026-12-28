@@ -36,8 +36,54 @@ do
         return item
     end
     local batches,since=0,0
+    local active,summary={},nil
+    local function detach(npc)
+        local slot=active[npc]
+        if slot.connection then slot.connection:Disconnect() end
+        active[npc]=nil
+    end
+    local function watchGroup(members)
+        for npc,slot in pairs(active) do
+            if not members[npc] or slot.life~=npc:FindFirstChildOfClass("Humanoid") then detach(npc) end
+        end
+        for npc in pairs(members) do
+            local life=npc:FindFirstChildOfClass("Humanoid")
+            if life and life.HealthChanged and not active[npc] then
+                local slot={life=life,hp=life.Health}
+                active[npc]=slot
+                local item=stats(npc)
+                slot.connection=life.HealthChanged:Connect(function(hp)
+                    if active[npc]~=slot then return end
+                    local loss=slot.hp-hp
+                    slot.hp=hp
+                    if loss>0 then
+                        summary.loss+=loss
+                        summary.drops+=1
+                        item.loss=(item.loss or 0)+loss
+                        item.drops=(item.drops or 0)+1
+                        if hp<=0 then summary.deaths+=1 end
+                    end
+                end)
+            end
+        end
+    end
+    function hub.endObservation()
+        for npc in pairs(active) do detach(npc) end
+        if summary and summary.start then
+            summary.seconds+=os.clock()-summary.start
+            summary.start=nil
+        end
+    end
+    function hub.damageSummary()
+        if not summary then return nil end
+        local dt=summary.seconds+(summary.start and os.clock()-summary.start or 0)
+        if dt<=0 then return nil end
+        return string.format("Grupo observado %.1fs | envios=%d (%.1f/s) | quedasHP=%d | HP perdido=%.1f (%.1f/s) | mortes=%d",
+            dt,summary.sent,summary.sent/dt,summary.drops,summary.loss,summary.loss/dt,summary.deaths)
+    end
     function hub.recordGroup(hits)
         batches+=1
+        if summary.start then summary.sent+=1 end
         for i,pair in ipairs(hits) do
             local item=stats(pair[1])
             item.sent+=1
@@ -45,13 +91,16 @@ do
         end
     end
     function hub.groupReport(members)
+        if not summary.start then summary.start=os.clock() since=summary.start batches=0 end
+        watchGroup(members)
         local out={}
         for npc in pairs(members) do
             local item=stats(npc)
             local life=npc:FindFirstChildOfClass("Humanoid")
             local hp=life and life.Health or -1
-            table.insert(out,string.format("#%d hp=%.1f delta=%.1f envios=%d principal=%d",
-                item.id,hp,hp-(item.hp or hp),item.sent,item.first))
+            table.insert(out,string.format("#%d hp=%.1f delta=%.1f envios=%d principal=%d quedas=%d perda=%.1f",
+                item.id,hp,hp-(item.hp or hp),item.sent,item.first,item.drops or 0,item.loss or 0))
+            item.drops,item.loss=0,0
             item.hp=hp
             item.sent,item.first=0,0
         end
@@ -63,8 +112,10 @@ do
         return string.format("envios/s=%.1f ",rate)..table.concat(out," | ")
     end
     function hub.motionDebug(on)
+        hub.endObservation()
         hub.motionTrace=nil
         if not on then return end
+        summary={seconds=0,loss=0,drops=0,deaths=0,sent=0}
         rows,serial,started,lastSample,lastEvent,previous,lastMode={},0,os.clock(),0,0,nil,nil
         batches,since=0,os.clock()
         counters,ids=setmetatable({}, {__mode="k"}),0
@@ -76,7 +127,9 @@ do
     end
     function hub.motionReport()
         if serial==0 then return hub.motionLast end
-        local out={"SK Hub "..SK_HUB_VERSION.." movimento D3 | place="..game.PlaceId.." | ! = pico"}
+        local out={"SK Hub "..SK_HUB_VERSION.." movimento D4 | place="..game.PlaceId.." | ! = pico"}
+        local totals=hub.damageSummary()
+        if totals then table.insert(out,totals) end
         for i=math.max(1,serial-359),serial do table.insert(out,rows[(i-1)%360+1]) end
         return table.concat(out,"\n")
     end

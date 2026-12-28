@@ -266,7 +266,23 @@ hub.recordGroup({{a},{b}})
 local report2=hub.groupReport(group)
 assert(report2:find("delta=-10.0 envios=1 principal=1",1,true))
 assert(report2:find("delta=0.0 envios=1 principal=0",1,true))
-print("PASS rotation, D3 and group sizes 1-6")
+local cb,detached
+life.Health=100
+life.HealthChanged={Connect=function(_,fn)
+    cb=fn
+    return {Disconnect=function()detached=true end}
+end}
+hub.motionDebug(true)
+hub.groupReport({[a]=true})
+hub.recordGroup({{a}})
+cb(70) cb(80) cb(0)
+hub.endObservation()
+assert(detached)
+cb(0)
+local totals=hub.damageSummary()
+assert(totals:find("envios=1 ",1,true) and totals:find("quedasHP=2",1,true))
+assert(totals:find("HP perdido=110.0",1,true) and totals:find("mortes=1",1,true))
+print("PASS rotation, D4 and group sizes 1-6")
 print("PASS activity, motion, jump, formation, attack")
 `)
 
