@@ -40,7 +40,7 @@ local wall,water=false,false
 local OverlapParams={new=function()return {}end}
 Enum.RaycastFilterType={Exclude=1}
 local solid=false
-function workspace:GetPartBoundsInBox()return solid and {true} or {} end
+function workspace:GetPartBoundsInBox(cf)return (solid==true or (solid=="roof" and cf.Position.X==0 and cf.Position.Y>4)) and {true} or {} end
 local game,SK_HUB_VERSION={PlaceId=1},"test"
 ${fs.readFileSync('Utils/MotionDebug.lua','utf8')}
 local sample={Position=vector.zero,AssemblyLinearVelocity=vec(70,0,0),AssemblyAngularVelocity=vector.zero}
@@ -60,6 +60,15 @@ end
 local npcHeight,bringEnabled,bringLimit=1,true,6
 local function skipActive()return false end
 ${section('function hub.stopFarmMotion','onFarmLevel=function')}
+assert(hub.needsFarmTravel(5.2,false))
+for _,d in ipairs({5.2,2.9,7.6,10.5}) do assert(not hub.needsFarmTravel(d,true)) end
+assert(hub.needsFarmTravel(13,true))
+local dummy={}
+assert(hub.canAdjustMob(dummy,vector.zero,0))
+assert(not hub.canAdjustMob(dummy,vector.zero,0.22))
+assert(hub.canAdjustMob(dummy,vector.zero,0.44))
+assert(not hub.canAdjustMob(dummy,vector.zero,0.9))
+assert(hub.canAdjustMob(dummy,vec(8,0,0),0.91))
 local root,part,enemy,enemies,life,skippedNPCs={},{},{},{},{Health=50},{}
 enemy.Name="NPC" part.Parent=enemy enemy.Parent=enemies life.Parent=enemy
 part.Position=vector.zero
@@ -73,6 +82,11 @@ assert(hub.combatCenter(vector.zero,obstacles,inArea).X==-8)
 water=true
 assert(hub.combatCenter(vector.zero,obstacles,inArea).X==0)
 water=false wall=false
+solid="roof"
+assert(hub.openFarmPoint(vector.zero,obstacles,inArea).X==5)
+solid=true
+assert(hub.openFarmPoint(vector.zero,obstacles,inArea)==nil)
+solid=false
 local function status()end
 ${section('local center','local watch={}')}
 follow()
@@ -148,13 +162,15 @@ local _,free,moved=bringSameType(enemies,enemy,part,inArea,obstacles,formation.s
 assert(free==0 and moved==0)
 solid=false
 local FastAttack,Settings,seen={},{},{}
-local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and #hits==2) seen[hits[2][2]]=true end}
+local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and #hits<=1) if hits[1] then assert(hits[1][1]~=enemy) seen[hits[1][2]]=true end end}
 ${section('local swingGroup = 0','function FastAttack:AttackNearest')}
 hoverStep=follow hub.farmFollow=follow hub.farmEnemy=enemy
 local targets={{enemy,1}}
 for i=2,6 do targets[i]={{},i} end
 for i=1,5 do FastAttack:Attack(targets) targets[2],targets[5]=targets[5],targets[2] end
 for i=2,6 do assert(seen[i]) end
+FastAttack:Attack({{enemy,1}})
+assert(hub.farmAttempts==6)
 print("PASS activity, motion, jump, formation, attack")
 `)
 

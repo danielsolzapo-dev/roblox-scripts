@@ -96,8 +96,16 @@ Module.FastAttack = (function()
             self.lastPartner[other[1]]=self.sequence
             hits={{focus,OthersEnemies[1][2]},{other[1],other[2]}}
         end
+        local first=hits[1]
+        if focus and first[1]==focus then
+            -- O alvo principal já vai no primeiro argumento.
+            table.remove(hits,1)
+        end
         if RegisterAttack then RegisterAttack:FireServer(Settings.ClickDelay or 0) end
-        if RegisterHit then RegisterHit:FireServer(hits[1][2], hits) end
+        if RegisterHit then
+            RegisterHit:FireServer(first[2],hits)
+            if focus and first[1]==focus then hub.farmAttempts=(hub.farmAttempts or 0)+1 end
+        end
     end
 
     function FastAttack:AttackNearest()
@@ -121,6 +129,17 @@ Module.FastAttack = (function()
             end
         end
         local focus=hoverStep and hoverStep==hub.farmFollow and hub.farmEnemy
+        if focus and not hub.pvpTarget then
+            local seen={}
+            for i=#OthersEnemies,1,-1 do
+                local row=OthersEnemies[i]
+                if seen[row[1]] or row[3]>60 then
+                    table.remove(OthersEnemies,i)
+                else
+                    seen[row[1]]=true
+                end
+            end
+        end
         table.sort(OthersEnemies, function(a,b)
             if focus and (a[1]==focus)~=(b[1]==focus) then return a[1]==focus end
             return a[3]<b[3]

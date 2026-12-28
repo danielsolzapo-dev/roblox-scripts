@@ -41,3 +41,34 @@ function hub.clearFarmBody(p,params)
     overlap.MaxParts=1
     return not workspace:GetPartBoundsInBox(CFrame.new(p),Vector3.new(4,4,4),overlap)[1]
 end
+
+-- Um recuo curto não inicia uma segunda viagem enquanto o acompanhamento está ativo.
+function hub.needsFarmTravel(distance,following)
+    return distance>(following and 12 or 4)
+end
+
+local corrections=setmetatable({}, {__mode="k"})
+function hub.canAdjustMob(body,goal,now)
+    local last=corrections[body]
+    if last and (goal-last.goal).Magnitude<1 and now-last.time<last.delay then return false end
+    local repeatMove=last and (goal-last.goal).Magnitude<1 and now-last.time<2
+    corrections[body]={goal=goal,time=now,delay=repeatMove and math.min(1.2,last.delay*2) or 0.35}
+    return true
+end
+
+-- Procura local em oito direções, sem mover o personagem durante a busca.
+function hub.openFarmPoint(origin,params,inArea)
+    local lift=Vector3.new(0,hub.farmHeight(),0)
+    if hub.clearFarmBody(origin+lift,params) then return origin end
+    for _,radius in ipairs({5,10}) do
+        for i=0,7 do
+            local a=i*math.pi/4
+            local offset=Vector3.new(math.cos(a)*radius,0,math.sin(a)*radius)
+            local p=origin+offset
+            if not workspace:Raycast(origin,offset,params) and hub.safeFarmFloor(p,params,inArea)
+                and hub.clearFarmBody(p,params) and hub.clearFarmBody(p+lift,params) then
+                return p
+            end
+        end
+    end
+end

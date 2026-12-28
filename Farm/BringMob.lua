@@ -7,7 +7,7 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
             local health=npc:FindFirstChildOfClass("Humanoid")
             if body and body:IsA("BasePart") and not body.Anchored and health and health.Health>0 then
                 local distance=(body.Position-anchor.Position).Magnitude
-                if distance<=400 and inArea(body.Position) then
+                if distance<=250 and inArea(body.Position) then
                     if not hub.bringOrder[body] then
                         hub.bringSerial+=1
                         hub.bringOrder[body]=hub.bringSerial
@@ -61,7 +61,7 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
             end
         end
         local spot=spots[slots[body]]
-        if spot and (body.Position-spot).Magnitude>2 then
+        if spot and (body.Position-spot).Magnitude>2.5 and hub.canAdjustMob(body,spot,os.clock()) then
             body.CFrame=CFrame.lookAt(spot,anchor.Position)
             hub.stopFarmMotion(body)
             moved+=1

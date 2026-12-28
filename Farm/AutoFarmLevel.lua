@@ -223,6 +223,14 @@ onFarmLevel=function(enabled)
                         nextCheck=os.clock()+0.4
                         blocked=not hub.clearFarmBody(center+Vector3.new(0,hub.farmHeight(),0),obstacles)
                         if blocked then
+                            local alternate=hub.openFarmPoint(p,obstacles,inArea)
+                            if alternate then
+                                center=alternate
+                                formation={point=center,slots={}}
+                                blocked=false
+                            end
+                        end
+                        if blocked then
                             if hub.motionTrace then hub.motionTrace("OBSTACULO",root,center,part,life.Health) end
                             rejected=true
                             skippedNPCs[enemy]={untilTime=os.clock()+3,life=life,hp=life.Health}
@@ -248,8 +256,9 @@ onFarmLevel=function(enabled)
                     root.CFrame=lastCombatPoint
                 end
                 local watch={}
+                local attempts=hub.farmAttempts or 0
                 while validTarget() do
-                    if (root.Position-above().Position).Magnitude>4 then
+                    if hub.needsFarmTravel((root.Position-above().Position).Magnitude,hoverStep==follow) then
                         watch.since=nil
                         local function transit()
                             if fighting() then hub.stopFarmMotion(root) end
@@ -259,7 +268,7 @@ onFarmLevel=function(enabled)
                         if hoverStep==transit then hoverStep=nil end
                         if not validTarget() then break end
                     end
-                    if (root.Position-above().Position).Magnitude<=4 then
+                    if not hub.needsFarmTravel((root.Position-above().Position).Magnitude,hoverStep==follow) then
                         hoverStep=follow
                         hub.farmFollow,hub.farmEnemy=follow,enemy
                         follow()
@@ -267,7 +276,9 @@ onFarmLevel=function(enabled)
                             local drift=(part.Position-center).Magnitude
                             if not part.Anchored and drift>1.5
                                 and not workspace:Raycast(part.Position,center-part.Position,obstacles)
-                                and hub.safeFarmFloor(center,obstacles,inArea) then
+                                and hub.safeFarmFloor(center,obstacles,inArea)
+                                and hub.clearFarmBody(center,obstacles)
+                                and hub.canAdjustMob(part,center,os.clock()) then
                                 part.CFrame=part.CFrame+(center-part.Position)
                                 hub.stopFarmMotion(part)
                             end
@@ -295,6 +306,7 @@ onFarmLevel=function(enabled)
                                 math.floor((root.Position-part.Position).Magnitude).." | arma="..tool.Name.." | ativa="..tostring(tool.Enabled))
                         end
                         if stalled(enemy,life,watch,Settings.AutoClick and tool.Enabled) then
+                            if hub.motionTrace then hub.motionTrace("SEM_DANO",root,above().Position,part,life.Health,"envios="..tostring((hub.farmAttempts or 0)-attempts)) end
                             status("Sem dano • pulando "..enemy.Name)
                             lastCombatPoint=nil
                             nextMove=0
