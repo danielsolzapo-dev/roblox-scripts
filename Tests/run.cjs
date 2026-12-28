@@ -200,7 +200,7 @@ for n=1,6 do
     local calls=0
     RegisterHit.FireServer=function(_,head,hits)
         calls+=1
-        assert(head==1 and #hits==n)
+        assert(head==hits[1][2] and #hits==n)
         local unique={}
         for _,pair in hits do
             assert(hub.farmGroup[pair[1]] and not unique[pair[1]])
@@ -212,7 +212,31 @@ for n=1,6 do
     table.remove(targets)
     assert(calls==1)
 end
-print("PASS group sizes 1-6")
+local clock=1000000000
+for n=2,6 do
+    local rows,seenFirst={},{}
+    for i=1,n do rows[i]=targets[i] end
+    for i=1,n do
+        FastAttack:rotateGroup(rows,clock)
+        local first=rows[1][1]
+        assert(not seenFirst[first])
+        seenFirst[first]=true
+        FastAttack:rotateGroup(rows,clock+0.1)
+        assert(rows[1][1]==first)
+        clock+=1
+    end
+end
+hub.motionDebug(true)
+local a={FindFirstChildOfClass=function()return life end}
+local b={FindFirstChildOfClass=function()return {Health=1450} end}
+local group={[a]=true,[b]=true}
+hub.groupReport(group)
+life.Health-=10
+hub.recordGroup({{a},{b}})
+local report2=hub.groupReport(group)
+assert(report2:find("delta=-10.0 envios=1 principal=1",1,true))
+assert(report2:find("delta=0.0 envios=1 principal=0",1,true))
+print("PASS rotation, D2 and group sizes 1-6")
 print("PASS activity, motion, jump, formation, attack")
 `)
 

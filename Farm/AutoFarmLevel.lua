@@ -301,7 +301,7 @@ onFarmLevel=function(enabled)
                             hub.farmGroup=members
                             if hub.motionTrace then
                                 hub.motionTrace("BRING",root,above().Position,part,life.Health,
-                                    "alvosEnviados="..tostring(hub.lastGroupSize or 0).." alvo="..enemy.Name.." centro="..tostring(center).." desvioNPC="..string.format("%.1f",drift).." extras="..tostring(count).." livres="..tostring(free).." movidos="..tostring(moved))
+                                    hub.groupReport(members).." alvo="..enemy.Name.." centro="..tostring(center).." desvioNPC="..string.format("%.1f",drift).." extras="..tostring(count).." livres="..tostring(free).." movidos="..tostring(moved))
                             end
                         end
                         local tool=(hub.findMelee and (hub.findMelee(hub.preferredStyle) or hub.findMelee())) or meleeIn(character) or meleeIn(player:FindFirstChildOfClass("Backpack"))

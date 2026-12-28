@@ -73,6 +73,25 @@ Module.FastAttack = (function()
     end
 
     local swingGroup = 0
+    local turns=setmetatable({}, {__mode="k"})
+    local leader,untilTime,turn=nil,0,0
+    function FastAttack:rotateGroup(hits,now)
+        local chosen=1
+        for i,row in ipairs(hits) do
+            if now<untilTime and row[1]==leader then
+                chosen=i
+                break
+            end
+            if (turns[row[1]] or 0)<(turns[hits[chosen][1]] or 0) then chosen=i end
+        end
+        if now>=untilTime or hits[chosen][1]~=leader then
+            turn+=1
+            leader=hits[chosen][1]
+            turns[leader]=turn
+            untilTime=now+0.35
+        end
+        hits[1],hits[chosen]=hits[chosen],hits[1]
+    end
     function FastAttack:Attack(OthersEnemies)
         if #OthersEnemies == 0 then return end
 
@@ -88,6 +107,7 @@ Module.FastAttack = (function()
                 end
             end
             if not seen[focus] then return end
+            if #hits>1 then self:rotateGroup(hits,os.clock()) end
         else
             local groups = math.ceil(#OthersEnemies / 2)
             swingGroup = swingGroup % groups + 1
@@ -112,8 +132,8 @@ Module.FastAttack = (function()
         if RegisterAttack then RegisterAttack:FireServer(Settings.ClickDelay or 0) end
         if RegisterHit then
             RegisterHit:FireServer(first[2],hits)
-            if members then hub.lastGroupSize=#hits end
-            if focus and first[1]==focus then hub.farmAttempts=(hub.farmAttempts or 0)+1 end
+            if members and hub.motionTrace then hub.recordGroup(hits) end
+            if focus and (members or first[1]==focus) then hub.farmAttempts=(hub.farmAttempts or 0)+1 end
         end
     end
 
