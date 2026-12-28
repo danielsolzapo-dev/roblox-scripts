@@ -59,6 +59,7 @@ do
     end
     extraOptions.Debug=farmDebug:AddToggle("DEBUG",false,function(enabled)
         hub.debugFile(enabled)
+        hub.motionDebug(enabled)
         debugRun=debugRun+1
         local run=debugRun
         lastReport=nil
@@ -67,6 +68,7 @@ do
             while run==debugRun and not hub.dead do
                 local ok,report=pcall(inspectQuest)
                 if not ok then report="Erro no DEBUG • "..tostring(report) end
+                if hub.motionLast then report..="\n"..hub.motionLast end
                 local snapshot=report
                 report="Log local: "..tostring(hub.logPath).."\n"..report
                 if lastReport~=report then
@@ -80,6 +82,16 @@ do
         end)
     end)
     debugPanel=farmDebug:AddParagraph("DEBUG desligado")
+    farmDebug:AddButton("Copiar movimento",function()
+        local data=hub.motionReport()
+        if not data then return hub:Notify("warning","Ative DEBUG e inicie o farm.") end
+        if type(setclipboard)=="function" and pcall(setclipboard,data) then
+            hub:Notify("success","Histórico de movimento copiado.")
+        else
+            print(data)
+            hub:Notify("warning","Histórico enviado ao console.")
+        end
+    end)
     farmDebug:AddButton("Copiar diagnóstico",function()
         if lastReport and type(setclipboard)=="function" then
             pcall(setclipboard,lastReport)

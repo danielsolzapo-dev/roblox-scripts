@@ -32,3 +32,12 @@ function hub.safeFarmFloor(p,params,inArea)
     local name=hit.Instance.Name:lower()
     return name~="water" and name~="sea" and name~="ocean" and inArea(p)
 end
+
+function hub.clearFarmBody(p,params)
+    local overlap=OverlapParams.new()
+    overlap.FilterType=Enum.RaycastFilterType.Exclude
+    overlap.FilterDescendantsInstances=params.FilterDescendantsInstances
+    overlap.RespectCanCollide=true
+    overlap.MaxParts=1
+    return not workspace:GetPartBoundsInBox(CFrame.new(p),Vector3.new(4,4,4),overlap)[1]
+end

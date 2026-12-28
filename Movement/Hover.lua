@@ -44,6 +44,7 @@ local function directTween(root,target,valid,arrivedElsewhere)
     local function apply()
         if hub.dead or hub.questTween~=tween or not parent or root.Parent~=parent then return end
         if arrivedElsewhere and arrivedElsewhere() then return end
+        if hub.motionTrace then hub.motionTrace("TWEEN",root,path.Value.Position) end
         root.AssemblyLinearVelocity=Vector3.zero
         root.AssemblyAngularVelocity=Vector3.zero
         root.CFrame=path.Value

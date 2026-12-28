@@ -88,6 +88,7 @@ do
         end
         local top=y+0.65
         if pos.Y<top+1.5 then
+            if hub.motionTrace then hub.motionTrace("AGUA",root,root.Position) end
             local v=root.AssemblyLinearVelocity
             root.AssemblyLinearVelocity=Vector3.new(v.X,math.max(0,v.Y),v.Z)
             root.CFrame=root.CFrame+Vector3.new(0,top+math.max(3,h.HipHeight+root.Size.Y/2)-pos.Y,0)

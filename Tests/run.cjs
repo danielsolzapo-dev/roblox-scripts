@@ -18,6 +18,22 @@ local Vector3={new=vector.create,zero=vector.zero}
 local CFrame={new=function(p)return {Position=p}end,lookAt=function(p)return {Position=p}end}
 local workspace,Enum={}, {Material={Water="Water"}}
 local wall,water=false,false
+local OverlapParams={new=function()return {}end}
+Enum.RaycastFilterType={Exclude=1}
+local solid=false
+function workspace:GetPartBoundsInBox()return solid and {true} or {} end
+local game,SK_HUB_VERSION={PlaceId=1},"test"
+${fs.readFileSync('Utils/MotionDebug.lua','utf8')}
+local sample={Position=vector.zero,AssemblyLinearVelocity=vec(70,0,0),AssemblyAngularVelocity=vector.zero}
+hub.motionDebug(true)
+for i=1,370 do hub.motionTrace("MODE"..i,sample,vector.zero) end
+local report=hub.motionReport()
+assert(#string.split(report,"\\n")==361 and string.find(report,"MODE370!") and not string.find(report,"MODE10!"))
+hub.motionDebug(false)
+assert(not hub.motionTrace and hub.motionReport()==report)
+hub.motionDebug(true)
+assert(not hub.motionReport())
+hub.motionDebug(false)
 function workspace:Raycast(p,d)
  if d.Y<0 then return {Normal=vec(0,1,0),Material=water and "Water" or "Grass",Instance={Name="Ground"}} end
  if wall and d.X>0 and p.X+d.X>=2 then return {Normal=vec(-1,0,0),Distance=(2-p.X)*d.Magnitude/d.X} end
@@ -107,6 +123,11 @@ water=false wall=true bringLimit=6
 bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
 for _,index in pairs(formation.slots) do assert(index>=3 and index<=5) end
 wall=false
+solid=true
+assert(not hub.clearFarmBody(vector.zero,obstacles))
+local _,free,moved=bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
+assert(free==0 and moved==0)
+solid=false
 local FastAttack,Settings,seen={},{},{}
 local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and #hits==2) seen[hits[2][2]]=true end}
 ${section('local swingGroup = 0','function FastAttack:AttackNearest')}

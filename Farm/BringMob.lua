@@ -25,13 +25,17 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
         return a.distance<b.distance
     end)
     local spots,used,keep={},{},{}
+    local free,moved=0,0
     -- Geometria independente da quantidade de sobreviventes.
     for i=1,6 do
         local a=(i-1)*math.pi/3
         local offset=Vector3.new(math.cos(a)*8,0,math.sin(a)*8)
         local p=anchor.Position+offset
         if inArea(p) and not workspace:Raycast(anchor.Position,offset,params)
-            and hub.safeFarmFloor(p,params,inArea) then spots[i]=p end
+            and hub.safeFarmFloor(p,params,inArea) and hub.clearFarmBody(p,params) then
+            spots[i]=p
+            free+=1
+        end
     end
     local count=math.min(#nearby,bringLimit-1)
     for i=1,count do
@@ -60,6 +64,8 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
         if spot and (body.Position-spot).Magnitude>2 then
             body.CFrame=CFrame.lookAt(spot,anchor.Position)
             hub.stopFarmMotion(body)
+            moved+=1
         end
     end
+    return count,free,moved
 end

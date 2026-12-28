@@ -68,6 +68,7 @@ onFarmLevel=function(enabled)
             if hub.questTween then
                 point=root.CFrame
             else
+                if hub.motionTrace then hub.motionTrace("PAUSA",root,point.Position) end
                 root.CFrame=point
             end
         end
@@ -172,8 +173,10 @@ onFarmLevel=function(enabled)
                             if hoverStep==holdPosition then hoverStep=nil end
                             return
                         end
+                        local goal=lastCombatPoint+Vector3.new(0,hub.farmHeight()-pointHeight,0)
+                        if hub.motionTrace then hub.motionTrace("ESPERA",root,goal.Position) end
                         hub.stopFarmMotion(root)
-                        root.CFrame=lastCombatPoint+Vector3.new(0,hub.farmHeight()-pointHeight,0)
+                        root.CFrame=goal
                     end
                     hoverStep=holdPosition
                     holdPosition()
@@ -187,6 +190,7 @@ onFarmLevel=function(enabled)
                 obstacles.FilterType=Enum.RaycastFilterType.Exclude
                 obstacles.FilterDescendantsInstances={character,enemies}
                 local center
+                local nextCheck,blocked=0,false
                 local previous=part.Position
                 local grouped=not boss and bringEnabled and bringLimit>1
                 local rejected=false
@@ -209,11 +213,23 @@ onFarmLevel=function(enabled)
                     if grouped~=(not boss and bringEnabled and bringLimit>1) then return false end
                     local p=part.Position
                     if not boss and ((p-previous).Magnitude>24 or (center and (p-center).Magnitude>22)) then
+                        if hub.motionTrace then hub.motionTrace("RECUO",root,center or previous,part,life.Health) end
                         rejected=true
                         skippedNPCs[enemy]={untilTime=os.clock()+3,life=life,hp=life.Health}
                         return false
                     end
                     previous=p
+                    if center and os.clock()>=nextCheck then
+                        nextCheck=os.clock()+0.4
+                        blocked=not hub.clearFarmBody(center+Vector3.new(0,hub.farmHeight(),0),obstacles)
+                        if blocked then
+                            if hub.motionTrace then hub.motionTrace("OBSTACULO",root,center,part,life.Health) end
+                            rejected=true
+                            skippedNPCs[enemy]={untilTime=os.clock()+3,life=life,hp=life.Health}
+                            formation={slots={}}
+                            return false
+                        end
+                    end
                     return inArea(p)
                 end
                 status("Indo até "..enemy.Name)
@@ -226,8 +242,9 @@ onFarmLevel=function(enabled)
                         if fighting() then hub.stopFarmMotion(root) end
                         return
                     end
-                    hub.stopFarmMotion(root)
                     lastCombatPoint,pointHeight=above(),hub.farmHeight()
+                    if hub.motionTrace then hub.motionTrace("COMBATE",root,lastCombatPoint.Position,part,life.Health) end
+                    hub.stopFarmMotion(root)
                     root.CFrame=lastCombatPoint
                 end
                 local watch={}
@@ -247,13 +264,18 @@ onFarmLevel=function(enabled)
                         hub.farmFollow,hub.farmEnemy=follow,enemy
                         follow()
                         if center and validTarget() then
-                            if not part.Anchored and (part.Position-center).Magnitude>1.5
+                            local drift=(part.Position-center).Magnitude
+                            if not part.Anchored and drift>1.5
                                 and not workspace:Raycast(part.Position,center-part.Position,obstacles)
                                 and hub.safeFarmFloor(center,obstacles,inArea) then
                                 part.CFrame=part.CFrame+(center-part.Position)
                                 hub.stopFarmMotion(part)
                             end
-                            bringSameType(enemies,enemy,{Position=center},inArea,obstacles,formation.slots)
+                            local count,free,moved=bringSameType(enemies,enemy,{Position=center},inArea,obstacles,formation.slots)
+                            if hub.motionTrace then
+                                hub.motionTrace("BRING",root,above().Position,part,life.Health,
+                                    "alvo="..enemy.Name.." centro="..tostring(center).." desvioNPC="..string.format("%.1f",drift).." extras="..tostring(count).." livres="..tostring(free).." movidos="..tostring(moved))
+                            end
                         end
                         local tool=(hub.findMelee and (hub.findMelee(hub.preferredStyle) or hub.findMelee())) or meleeIn(character) or meleeIn(player:FindFirstChildOfClass("Backpack"))
                         if not tool then return status("Melee ausente no personagem e na mochila") end
