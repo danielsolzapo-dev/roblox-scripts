@@ -72,6 +72,21 @@ Module.FastAttack = (function()
         end
     end
 
+    local function collectGroup(rows,group,folder,focus)
+        if not folder then return end
+        for npc in pairs(group) do
+            if npc.Parent==folder and npc~=Player.Character and IsAlive(npc) and not skipActive(npc) then
+                local head=npc:FindFirstChild("Head")
+                if head then
+                    local distance=Player:DistanceFromCharacter(head.Position)
+                    if distance<=60 and distance<FastAttack.Distance then
+                        table.insert(rows,{npc,head,distance})
+                        if npc==focus then rows[1],rows[#rows]=rows[#rows],rows[1] end
+                    end
+                end
+            end
+        end
+    end
     local swingGroup = 0
     local turns=setmetatable({}, {__mode="k"})
     local leader,untilTime,turn=nil,0,0
@@ -88,7 +103,7 @@ Module.FastAttack = (function()
             turn+=1
             leader=hits[chosen][1]
             turns[leader]=turn
-            untilTime=now+0.35
+            untilTime=now+0.12
         end
         hits[1],hits[chosen]=hits[chosen],hits[1]
     end
@@ -137,10 +152,21 @@ Module.FastAttack = (function()
         end
     end
 
-    function FastAttack:AttackNearest()
+    function FastAttack:AttackNearest(equippedWeapon)
         local OthersEnemies = {}
 
-        ProcessEnemies(OthersEnemies, workspace:FindFirstChild("Enemies") or Enemies)
+        local character=Player.Character
+        if not character then return end
+        equippedWeapon=equippedWeapon or character:FindFirstChildOfClass("Tool")
+        local custom=equippedWeapon and equippedWeapon:FindFirstChild("LeftClickRemote")
+        local focus=hoverStep and hoverStep==hub.farmFollow and hub.farmEnemy
+        local folder=workspace:FindFirstChild("Enemies") or Enemies
+        if focus and not custom and not hub.pvpTarget and hub.farmGroup and hub.farmGroup[focus] then
+            collectGroup(OthersEnemies,hub.farmGroup,folder,focus)
+            if #OthersEnemies>0 then self:Attack(OthersEnemies) end
+            return
+        end
+        ProcessEnemies(OthersEnemies,folder)
         ProcessEnemies(OthersEnemies, workspace:FindFirstChild("Characters") or Characters)
 
         if hub.pvpTarget and hub.pvpTarget.Character then
@@ -157,14 +183,11 @@ Module.FastAttack = (function()
                 end
             end
         end
-        local focus=hoverStep and hoverStep==hub.farmFollow and hub.farmEnemy
         if focus and not hub.pvpTarget then
-            local held=Player.Character and Player.Character:FindFirstChildOfClass("Tool")
-            local characterWithCustomClick=held and held:FindFirstChild("LeftClickRemote")
             local seen={}
             for i=#OthersEnemies,1,-1 do
                 local row=OthersEnemies[i]
-                if seen[row[1]] or row[3]>60 or (hub.farmGroup and not hub.farmGroup[row[1]] and not characterWithCustomClick) then
+                if seen[row[1]] or row[3]>60 or (hub.farmGroup and not hub.farmGroup[row[1]] and not custom) then
                     table.remove(OthersEnemies,i)
                 else
                     seen[row[1]]=true
@@ -180,11 +203,7 @@ Module.FastAttack = (function()
             OthersEnemies[index] = nil
         end
 
-        local character = Player.Character
-        if not character then return end
-        local equippedWeapon = character:FindFirstChildOfClass("Tool")
-
-        if equippedWeapon and equippedWeapon:FindFirstChild("LeftClickRemote") then
+        if custom then
 
             swingGroup = swingGroup % math.max(#OthersEnemies, 1) + 1
             for offset = 0, #OthersEnemies - 1 do
@@ -201,17 +220,13 @@ Module.FastAttack = (function()
         elseif #OthersEnemies > 0 then
 
             self:Attack(OthersEnemies)
-        else
-            task.wait(0)
         end
     end
 
     function FastAttack:BladeHits()
         local Equipped = IsAlive(Player.Character) and Player.Character:FindFirstChildOfClass("Tool")
         if Equipped and Equipped.ToolTip ~= "Gun" then
-            self:AttackNearest()
-        else
-            task.wait(0)
+            self:AttackNearest(Equipped)
         end
     end
 

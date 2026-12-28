@@ -183,7 +183,37 @@ assert(not hub.clearFarmBody(vector.zero,obstacles))
 local _,free,moved=bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
 assert(free==0 and moved==0)
 solid=false
-local FastAttack,Settings,seen={},{},{}
+local FastAttack,Settings,seen={Distance=100},{},{}
+do
+local Player={DistanceFromCharacter=function(_,p)return p end}
+local folder={GetChildren=function()error("unexpected global scan")end}
+local group,rows={},{}
+local function member(distance,hp,parent)
+    local npc={Parent=parent,Humanoid={Health=hp},Head={Position=distance},FindFirstChild=function(self,k)return self[k] end}
+    group[npc]=true
+    return npc
+end
+local focus=member(10,100,folder)
+member(60,100,folder)
+member(61,100,folder)
+member(12,0,folder)
+member(12,100,nil)
+${section('local function IsAlive(character)','local swingGroup = 0')}
+collectGroup(rows,group,folder,focus)
+assert(#rows==2 and rows[1][1]==focus)
+local hoverStep=function()end
+local workspace={FindFirstChild=function(_,name)assert(name=="Enemies") return folder end}
+local hub={farmFollow=hoverStep,farmEnemy=focus,farmGroup=group}
+local weapon={FindFirstChild=function()return nil end}
+Player.Character={}
+local FastAttack={Distance=100}
+local calls=0
+local RegisterHit={FireServer=function(_,head,hits)assert(#hits==2) calls+=1 end}
+${section('local swingGroup = 0','function FastAttack:BladeHits()')}
+FastAttack:AttackNearest(weapon)
+assert(calls==1)
+print("PASS direct group selection")
+end
 local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and hits[1][1]==enemy and #hits<=2) if hits[2] then assert(hits[2][1]~=enemy) seen[hits[2][2]]=true end end}
 ${section('local swingGroup = 0','function FastAttack:AttackNearest')}
 hoverStep=follow hub.farmFollow=follow hub.farmEnemy=enemy
@@ -223,7 +253,7 @@ for n=2,6 do
         seenFirst[first]=true
         FastAttack:rotateGroup(rows,clock+0.1)
         assert(rows[1][1]==first)
-        clock+=1
+        clock+=0.125
     end
 end
 hub.motionDebug(true)
@@ -236,7 +266,7 @@ hub.recordGroup({{a},{b}})
 local report2=hub.groupReport(group)
 assert(report2:find("delta=-10.0 envios=1 principal=1",1,true))
 assert(report2:find("delta=0.0 envios=1 principal=0",1,true))
-print("PASS rotation, D2 and group sizes 1-6")
+print("PASS rotation, D3 and group sizes 1-6")
 print("PASS activity, motion, jump, formation, attack")
 `)
 

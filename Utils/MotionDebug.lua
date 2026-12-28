@@ -35,7 +35,9 @@ do
         end
         return item
     end
+    local batches,since=0,0
     function hub.recordGroup(hits)
+        batches+=1
         for i,pair in ipairs(hits) do
             local item=stats(pair[1])
             item.sent+=1
@@ -54,12 +56,17 @@ do
             item.sent,item.first=0,0
         end
         table.sort(out)
-        return table.concat(out," | ")
+        local now=os.clock()
+        local interval=now-since
+        local rate=interval>0 and batches/interval or 0
+        batches,since=0,now
+        return string.format("envios/s=%.1f ",rate)..table.concat(out," | ")
     end
     function hub.motionDebug(on)
         hub.motionTrace=nil
         if not on then return end
         rows,serial,started,lastSample,lastEvent,previous,lastMode={},0,os.clock(),0,0,nil,nil
+        batches,since=0,os.clock()
         counters,ids=setmetatable({}, {__mode="k"}),0
         hub.motionLast=nil
         hub.motionTrace=function(...)
@@ -69,7 +76,7 @@ do
     end
     function hub.motionReport()
         if serial==0 then return hub.motionLast end
-        local out={"SK Hub "..SK_HUB_VERSION.." movimento D2 | place="..game.PlaceId.." | ! = pico"}
+        local out={"SK Hub "..SK_HUB_VERSION.." movimento D3 | place="..game.PlaceId.." | ! = pico"}
         for i=math.max(1,serial-359),serial do table.insert(out,rows[(i-1)%360+1]) end
         return table.concat(out,"\n")
     end
