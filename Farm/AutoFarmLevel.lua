@@ -133,14 +133,18 @@ onFarmLevel=function(enabled)
             local enemies=workspace:FindFirstChild("Enemies")
             local enemy,part,life
             local nearest=math.huge
+            local pending
             if enemies then
                 for _,npc in ipairs(enemies:GetChildren()) do
                     if (boss and npc==boss.npc) or (not boss and (npc.Name==mission.NameMon or npc.Name==mission.Ms))
                         or (not boss and mission.NaemQuest=="SkyExp1Quest" and npc.Name==mission.Ms:match("^(.-) %["))
-                        or (snowBandits and npc.Name=="Snow Bandit") then
+                        or (not boss and snowBandits and hub.isSnowBandit(npc.Name)) then
                         local p=npc:FindFirstChild("HumanoidRootPart")
                         local h=npc:FindFirstChildOfClass("Humanoid")
-                        if p and h and h.Health>0 and not skipActive(npc) and inArea(p.Position) then
+                        if p and h and h.Health>0 and skipActive(npc) then
+                            local pause=skippedNPCs[npc]
+                            if not pending or pause.untilTime<pending.untilTime then pending=pause end
+                        elseif p and h and h.Health>0 and inArea(p.Position) then
                             local distance=(root.Position-p.Position).Magnitude
                             if distance<nearest then
                                 nearest,enemy,part,life=distance,npc,p,h
@@ -154,8 +158,14 @@ onFarmLevel=function(enabled)
                 if desert and lastCombatPoint and not desertGround(lastCombatPoint.Position-Vector3.new(0,pointHeight,0)) then
                     lastCombatPoint=nil
                 end
-                status("Procurando "..mission.NameMon)
-                if not lastCombatPoint or (route and os.clock()>=nextMove) then
+                if pending then
+                    status((pending.reason or "Alvo em pausa").." • nova tentativa em "..math.max(1,math.ceil(pending.untilTime-os.clock())).."s")
+                else
+                    status("Procurando "..mission.NameMon)
+                end
+                if pending and not lastCombatPoint then
+                    lastCombatPoint,pointHeight=root.CFrame,hub.farmHeight()
+                elseif not pending and (not lastCombatPoint or (route and os.clock()>=nextMove)) then
                     local base=mission.CFrameMon or root.CFrame
                     if route then base=route[index] end
                     pointHeight=hub.farmHeight()
@@ -215,7 +225,7 @@ onFarmLevel=function(enabled)
                     if not boss and ((p-previous).Magnitude>24 or (center and (p-center).Magnitude>22)) then
                         if hub.motionTrace then hub.motionTrace("RECUO",root,center or previous,part,life.Health) end
                         rejected=true
-                        skippedNPCs[enemy]={untilTime=os.clock()+3,life=life,hp=life.Health}
+                        skippedNPCs[enemy]={reason="Recuo",untilTime=os.clock()+3,life=life,hp=life.Health}
                         return false
                     end
                     previous=p
@@ -233,7 +243,7 @@ onFarmLevel=function(enabled)
                         if blocked then
                             if hub.motionTrace then hub.motionTrace("OBSTACULO",root,center,part,life.Health) end
                             rejected=true
-                            skippedNPCs[enemy]={untilTime=os.clock()+3,life=life,hp=life.Health}
+                            skippedNPCs[enemy]={reason="Obstáculo",untilTime=os.clock()+3,life=life,hp=life.Health}
                             formation={slots={}}
                             return false
                         end

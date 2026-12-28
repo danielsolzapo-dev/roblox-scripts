@@ -97,10 +97,6 @@ Module.FastAttack = (function()
             hits={{focus,OthersEnemies[1][2]},{other[1],other[2]}}
         end
         local first=hits[1]
-        if focus and first[1]==focus then
-            -- O alvo principal já vai no primeiro argumento.
-            table.remove(hits,1)
-        end
         if RegisterAttack then RegisterAttack:FireServer(Settings.ClickDelay or 0) end
         if RegisterHit then
             RegisterHit:FireServer(first[2],hits)

@@ -60,6 +60,8 @@ end
 local npcHeight,bringEnabled,bringLimit=1,true,6
 local function skipActive()return false end
 ${section('function hub.stopFarmMotion','onFarmLevel=function')}
+for _,name in ipairs({"Snow Bandit","Snow Bandits","Snow Bandit [Lv. 90]","Bandido da Neve [Nv. 90]","Bandidos da Neve"}) do assert(hub.isSnowBandit(name)) end
+assert(not hub.isSnowBandit("Snowman") and not hub.isSnowBandit("Desert Bandit"))
 assert(hub.needsFarmTravel(5.2,false))
 for _,d in ipairs({5.2,2.9,7.6,10.5}) do assert(not hub.needsFarmTravel(d,true)) end
 assert(hub.needsFarmTravel(13,true))
@@ -74,6 +76,26 @@ enemy.Name="NPC" part.Parent=enemy enemy.Parent=enemies life.Parent=enemy
 part.Position=vector.zero
 local function fighting()return true end
 local function inArea()return true end
+do
+local snowBandits=true
+local mission={NameMon="Snow Bandits",Ms="Snow Bandit [Lv. 90]"}
+local npc={Name="Bandido da Neve [Nv. 90]",FindFirstChild=function()return {Position=vector.zero}end,FindFirstChildOfClass=function()return {Health=900}end}
+local enemies={GetChildren=function()return {npc}end}
+local root={Position=vector.zero}
+local skippedNPCs={}
+local function skipActive(n)return skippedNPCs[n]~=nil end
+local function selectSnow()
+${section('local enemy,part,life\n            local nearest','            if not enemy then')}
+return enemy,pending
+end
+assert(selectSnow()==npc)
+skippedNPCs[npc]={untilTime=20,reason="Sem dano"}
+local missing,paused=selectSnow()
+assert(not missing and paused.reason=="Sem dano")
+skippedNPCs[npc]=nil
+assert(selectSnow()==npc)
+print("PASS SnowQuest selection and pause")
+end
 local hoverStep,lastCombatPoint,pointHeight
 local obstacles={}
 local formation={slots={}}
@@ -162,7 +184,7 @@ local _,free,moved=bringSameType(enemies,enemy,part,inArea,obstacles,formation.s
 assert(free==0 and moved==0)
 solid=false
 local FastAttack,Settings,seen={},{},{}
-local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and #hits<=1) if hits[1] then assert(hits[1][1]~=enemy) seen[hits[1][2]]=true end end}
+local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and hits[1][1]==enemy and #hits<=2) if hits[2] then assert(hits[2][1]~=enemy) seen[hits[2][2]]=true end end}
 ${section('local swingGroup = 0','function FastAttack:AttackNearest')}
 hoverStep=follow hub.farmFollow=follow hub.farmEnemy=enemy
 local targets={{enemy,1}}
@@ -170,7 +192,8 @@ for i=2,6 do targets[i]={{},i} end
 for i=1,5 do FastAttack:Attack(targets) targets[2],targets[5]=targets[5],targets[2] end
 for i=2,6 do assert(seen[i]) end
 FastAttack:Attack({{enemy,1}})
-assert(hub.farmAttempts==6)
+FastAttack:Attack({targets[1],targets[2]})
+assert(hub.farmAttempts==7)
 print("PASS activity, motion, jump, formation, attack")
 `)
 
