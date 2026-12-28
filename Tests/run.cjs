@@ -1,0 +1,84 @@
+const fs=require('fs')
+const {code:s,output}=require('../build.cjs')
+if(output!==fs.readFileSync('Loader.lua','utf8'))throw Error('Loader desatualizado')
+function section(a,b){let i=s.indexOf(a),j=s.indexOf(b,i);if(i<0||j<0)throw Error(a);return s.slice(i,j)}
+fs.writeFileSync('test.luau',`
+local extraOptions,hub,demo={},{},{}
+${section('local function activity()', 'task.spawn(')}
+assert(activity()=="Parado")
+demo.AutoFarmLevel=true
+assert(activity()=="Farmando level")
+local mt={}
+local function vec(x,y,z)return setmetatable({X=x,Y=y,Z=z,Magnitude=math.sqrt(x*x+y*y+z*z)},mt)end
+mt.__sub=function(a,b)return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
+mt.__add=function(a,b)return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
+mt.__mul=function(a,n)return vec(a.X*n,a.Y*n,a.Z*n)end
+local vector={create=vec,zero=vec(0,0,0)}
+local Vector3={new=vector.create,zero=vector.zero}
+local CFrame={new=function(p)return {Position=p}end,lookAt=function(p)return {Position=p}end}
+local workspace,Enum={}, {Material={Water="Water"}}
+local wall,water=false,false
+function workspace:Raycast(p,d)
+ if d.Y<0 then return {Normal=vec(0,1,0),Material=water and "Water" or "Grass",Instance={Name="Ground"}} end
+ if wall and d.X>0 and p.X+d.X>=2 then return {Normal=vec(-1,0,0),Distance=(2-p.X)*d.Magnitude/d.X} end
+end
+local npcHeight,bringEnabled,bringLimit=1,true,6
+local function skipActive()return false end
+${section('function hub.stopFarmMotion','onFarmLevel=function')}
+local root,part,enemy,enemies,life,skippedNPCs={},{},{},{},{Health=50},{}
+enemy.Name="NPC" part.Parent=enemy enemy.Parent=enemies life.Parent=enemy
+part.Position=vector.zero
+local function fighting()return true end
+local function inArea()return true end
+local hoverStep,lastCombatPoint,pointHeight
+local obstacles={}
+wall=true
+assert(hub.combatCenter(vector.zero,obstacles,inArea).X==-8)
+water=true
+assert(hub.combatCenter(vector.zero,obstacles,inArea).X==0)
+water=false wall=false
+local function status()end
+${section('local center','local watch={}')}
+follow()
+assert(root.CFrame.Position.Y==7 and root.AssemblyAngularVelocity==vector.zero)
+part.Position=vec(4,0,0)
+follow()
+assert(root.CFrame.Position.X==0)
+npcHeight=20
+root.Position=vector.create(100,0,0)
+follow()
+assert(root.CFrame.Position.Y==20 and root.AssemblyLinearVelocity==vector.zero)
+part.Position=root.Position
+follow()
+assert(skippedNPCs[enemy] and root.CFrame.Position.X==0)
+part.Position=vector.zero
+local list={}
+function enemies:GetChildren()return list end
+for i=1,5 do
+ local body={Position=vector.create(i+10,0,0),IsA=function()return true end}
+ list[i]={Name="NPC",body=body,FindFirstChild=function()return body end,FindFirstChildOfClass=function()return life end}
+end
+bringSameType(enemies,enemy,part,inArea,obstacles)
+for i,n in list do
+ local p=n.body.CFrame.Position
+ assert(p.Magnitude>6.9)
+ for j=1,i-1 do assert((p-list[j].body.CFrame.Position).Magnitude>7) end
+ n.body.Position=p
+end\nfor _,n in list do n.body.CFrame=nil
+end
+list[1],list[5]=list[5],list[1]
+bringSameType(enemies,enemy,part,inArea,obstacles)
+for _,n in list do assert(n.body.CFrame==nil) end
+local FastAttack,Settings,seen={},{},{}
+local RegisterHit={FireServer=function(_,head,hits)assert(head==1 and #hits==2) seen[hits[2][2]]=true end}
+${section('local swingGroup = 0','function FastAttack:AttackNearest')}
+hoverStep=follow hub.farmFollow=follow hub.farmEnemy=enemy
+local targets={{enemy,1}}
+for i=2,6 do targets[i]={{},i} end
+for i=1,5 do FastAttack:Attack(targets) targets[2],targets[5]=targets[5],targets[2] end
+for i=2,6 do assert(seen[i]) end
+print("PASS activity, motion, jump, formation, attack")
+`)
+
+
+

@@ -1,0 +1,38 @@
+name: Montar SK Hub de teste
+on:
+  push:
+    branches: [sk-hub-test]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sk-hub-test
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/sk-hub-test'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Montar e testar
+        run: |
+          set -eu
+          curl -fsSL --retry 3 https://github.com/luau-lang/luau/releases/download/0.751/luau-ubuntu.zip -o "$RUNNER_TEMP/luau.zip"
+          unzip -qj "$RUNNER_TEMP/luau.zip" '*luau-compile' '*luau' -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/luau" "$RUNNER_TEMP/luau-compile"
+          node build.cjs
+          node Tests/run.cjs
+          "$RUNNER_TEMP/luau" test.luau
+          "$RUNNER_TEMP/luau-compile" --null Loader.lua
+          node -e "require('fs').writeFileSync('assembled.lua',require('./build.cjs').code)"
+          "$RUNNER_TEMP/luau-compile" --text -g0 assembled.lua > before.txt
+          "$RUNNER_TEMP/luau-compile" --text -g0 Loader.lua > after.txt
+          cmp before.txt after.txt
+      - name: Atualizar apenas a branch de teste
+        run: |
+          git add Loader.lua
+          git diff --cached --quiet && exit 0
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Gerar Loader de teste"
+          git push origin HEAD:sk-hub-test

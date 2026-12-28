@@ -1,0 +1,51 @@
+local style=visual:CreateSection("Aparência")
+local fx={}
+local function refresh()
+    if fx.update then fx.update() end
+    changed()
+end
+fx.color=style:AddColorPicker("Cor personalizada",T.Teal,function(v)
+    hub.accentName="HEX"
+    fx.rgb:Set(false,true)
+    fx.paint(v)
+    changed()
+end)
+fx.rgb=style:AddToggle("Efeito RGB",false,refresh)
+fx.particles=style:AddToggle("Fundo animado",false,refresh)
+fx.speed=style:AddSlider("Animações (%)",50,200,100,refresh)
+fx.radius=style:AddSlider("Cantos (px)",0,24,18,refresh)
+fx.alpha=style:AddSlider("Transp. painéis (%)",0,85,0,refresh)
+local iconSettings=visual:CreateSection("Ícone flutuante")
+local previewRow=frame(iconSettings.body,U(1,0,0,96))
+text(previewRow,"Prévia",U(.5,0,1,0),nil,13,true)
+local preview=frame(previewRow,P(54,50),U(1,-44,.5,0),T.White,25)
+preview.AnchorPoint=V(.5,.5)
+local previewLabel=text(preview,"SK",full,nil,17,true,T.White,true)
+previewLabel.Font=Enum.Font.GothamBlack
+iconSettings.count=1
+fx.size=iconSettings:AddSlider("Tamanho (px)",44,80,50,refresh)
+fx.shape=iconSettings:AddDropdown("Formato",{"Arredondado","Círculo","Quadrado"},false,"Arredondado",refresh)
+fx.opacity=iconSettings:AddSlider("Opacidade (%)",25,100,100,refresh)
+local resetSection=visual:CreateSection("",true)
+resetSection:AddButton("Restaurar visual padrão",function() fx.reset() end)
+local prefs=settings:CreateSection("Personalização")
+local palette,paletteLabel=row(prefs,"Destaque")
+for i,name in ipairs(names) do
+    local b=button(hub,palette,"    "..name,P(96,32),nil,function() hub:SetAccent(name) end)
+    frame(b,P(17,17),U(0,8,.5,-8),T.Colors[name],9)
+    local stroke=b:FindFirstChildOfClass("UIStroke")
+    hub:theme(function(a) stroke.Color=a==T.Colors[name] and T.White or T.Line end)
+    hub:layout(function(m)
+        palette.Size=U(1,0,0,m and 186 or 50)
+        paletteLabel.Size=m and U(1,0,0,30) or U(0,80,1,0)
+        b.Size=m and U(1,0,0,44) or P(99,32)
+        b.Position=m and P(0,32+(i-1)*50) or U(1,-310+(i-1)*105,0,9)
+    end)
+end
+local transparency=prefs:AddSlider("Transparência (%)",0,65,0,function(v) hub.panel.BackgroundTransparency=v/100; changed() end)
+local zoomControl=prefs:AddSlider("Escala (%)",65,135,100,function(v)
+    hub.zoom=v/100
+    changed()
+    hub:fit()
+end,true)
+local shortcut=prefs:AddKeybind("Abrir / ocultar",Enum.KeyCode.RightControl,function(key) hub.key=key; changed() end)
