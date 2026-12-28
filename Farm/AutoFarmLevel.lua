@@ -281,6 +281,7 @@ onFarmLevel=function(enabled)
                     if not hub.needsFarmTravel((root.Position-above().Position).Magnitude,hoverStep==follow) then
                         hoverStep=follow
                         hub.farmFollow,hub.farmEnemy=follow,enemy
+                        hub.farmGroup=nil
                         follow()
                         if center and validTarget() then
                             local drift=(part.Position-center).Magnitude
@@ -293,9 +294,14 @@ onFarmLevel=function(enabled)
                                 hub.stopFarmMotion(part)
                             end
                             local count,free,moved=bringSameType(enemies,enemy,{Position=center},inArea,obstacles,formation.slots)
+                            local members={[enemy]=true}
+                            for body in pairs(formation.slots) do
+                                if body.Parent then members[body.Parent]=true end
+                            end
+                            hub.farmGroup=members
                             if hub.motionTrace then
                                 hub.motionTrace("BRING",root,above().Position,part,life.Health,
-                                    "alvo="..enemy.Name.." centro="..tostring(center).." desvioNPC="..string.format("%.1f",drift).." extras="..tostring(count).." livres="..tostring(free).." movidos="..tostring(moved))
+                                    "alvosEnviados="..tostring(hub.lastGroupSize or 0).." alvo="..enemy.Name.." centro="..tostring(center).." desvioNPC="..string.format("%.1f",drift).." extras="..tostring(count).." livres="..tostring(free).." movidos="..tostring(moved))
                             end
                         end
                         local tool=(hub.findMelee and (hub.findMelee(hub.preferredStyle) or hub.findMelee())) or meleeIn(character) or meleeIn(player:FindFirstChildOfClass("Backpack"))
@@ -329,7 +335,7 @@ onFarmLevel=function(enabled)
                     until not validTarget() or elapsed>=0.22
                 end
                 if hoverStep==follow then hoverStep=nil end
-                if hub.farmFollow==follow then hub.farmFollow,hub.farmEnemy=nil,nil end
+                if hub.farmFollow==follow then hub.farmFollow,hub.farmEnemy,hub.farmGroup=nil,nil,nil end
                 hub.farmLog("ALVO",enemy.Name.." | HP final="..life.Health.." | painel oculto="..tostring(questHidden()))
                 if fighting() then hub.stopFarmMotion(root) end
             end

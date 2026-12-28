@@ -77,29 +77,42 @@ Module.FastAttack = (function()
         if #OthersEnemies == 0 then return end
 
         local focus=hoverStep and hoverStep==hub.farmFollow and hub.farmEnemy
-        local groups = math.ceil(#OthersEnemies / 2)
-        swingGroup = swingGroup % groups + 1
-        local hits = {}
-        for index = (swingGroup - 1) * 2 + 1, math.min(swingGroup * 2, #OthersEnemies) do
-            table.insert(hits, { OthersEnemies[index][1], OthersEnemies[index][2] })
-        end
-        if focus and #OthersEnemies>2 and OthersEnemies[1][1]==focus then
-            self.lastPartner=self.lastPartner or setmetatable({}, {__mode="k"})
-            local other=OthersEnemies[2]
-            for i=3,#OthersEnemies do
-                local candidate=OthersEnemies[i]
-                if (self.lastPartner[candidate[1]] or 0)<(self.lastPartner[other[1]] or 0) then
-                    other=candidate
+        local members=focus and not hub.pvpTarget and hub.farmGroup
+        local hits={}
+        if members and members[focus] then
+            local seen={}
+            for _,row in ipairs(OthersEnemies) do
+                if members[row[1]] and not seen[row[1]] then
+                    seen[row[1]]=true
+                    table.insert(hits,{row[1],row[2]})
                 end
             end
-            self.sequence=(self.sequence or 0)+1
-            self.lastPartner[other[1]]=self.sequence
-            hits={{focus,OthersEnemies[1][2]},{other[1],other[2]}}
+            if not seen[focus] then return end
+        else
+            local groups = math.ceil(#OthersEnemies / 2)
+            swingGroup = swingGroup % groups + 1
+            for index = (swingGroup - 1) * 2 + 1, math.min(swingGroup * 2, #OthersEnemies) do
+                table.insert(hits, { OthersEnemies[index][1], OthersEnemies[index][2] })
+            end
+            if focus and #OthersEnemies>2 and OthersEnemies[1][1]==focus then
+                self.lastPartner=self.lastPartner or setmetatable({}, {__mode="k"})
+                local other=OthersEnemies[2]
+                for i=3,#OthersEnemies do
+                    local candidate=OthersEnemies[i]
+                    if (self.lastPartner[candidate[1]] or 0)<(self.lastPartner[other[1]] or 0) then
+                        other=candidate
+                    end
+                end
+                self.sequence=(self.sequence or 0)+1
+                self.lastPartner[other[1]]=self.sequence
+                hits={{focus,OthersEnemies[1][2]},{other[1],other[2]}}
+            end
         end
         local first=hits[1]
         if RegisterAttack then RegisterAttack:FireServer(Settings.ClickDelay or 0) end
         if RegisterHit then
             RegisterHit:FireServer(first[2],hits)
+            if members then hub.lastGroupSize=#hits end
             if focus and first[1]==focus then hub.farmAttempts=(hub.farmAttempts or 0)+1 end
         end
     end
@@ -126,10 +139,12 @@ Module.FastAttack = (function()
         end
         local focus=hoverStep and hoverStep==hub.farmFollow and hub.farmEnemy
         if focus and not hub.pvpTarget then
+            local held=Player.Character and Player.Character:FindFirstChildOfClass("Tool")
+            local characterWithCustomClick=held and held:FindFirstChild("LeftClickRemote")
             local seen={}
             for i=#OthersEnemies,1,-1 do
                 local row=OthersEnemies[i]
-                if seen[row[1]] or row[3]>60 then
+                if seen[row[1]] or row[3]>60 or (hub.farmGroup and not hub.farmGroup[row[1]] and not characterWithCustomClick) then
                     table.remove(OthersEnemies,i)
                 else
                     seen[row[1]]=true

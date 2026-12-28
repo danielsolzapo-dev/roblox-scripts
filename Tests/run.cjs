@@ -194,6 +194,25 @@ for i=2,6 do assert(seen[i]) end
 FastAttack:Attack({{enemy,1}})
 FastAttack:Attack({targets[1],targets[2]})
 assert(hub.farmAttempts==7)
+for n=1,6 do
+    hub.farmGroup={}
+    for i=1,n do hub.farmGroup[targets[i][1]]=true end
+    local calls=0
+    RegisterHit.FireServer=function(_,head,hits)
+        calls+=1
+        assert(head==1 and #hits==n)
+        local unique={}
+        for _,pair in hits do
+            assert(hub.farmGroup[pair[1]] and not unique[pair[1]])
+            unique[pair[1]]=true
+        end
+    end
+    table.insert(targets,targets[1])
+    FastAttack:Attack(targets)
+    table.remove(targets)
+    assert(calls==1)
+end
+print("PASS group sizes 1-6")
 print("PASS activity, motion, jump, formation, attack")
 `)
 
