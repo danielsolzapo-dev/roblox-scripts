@@ -1,3 +1,7 @@
+function hub.isMonkeyName(name)
+    local base=name:lower():gsub("%s*%[[^%]]*%]%s*$",""):gsub("%s+$","")
+    return base=="monkey" or base=="monkeys" or base=="macaco" or base=="macacos"
+end
 function hub.isSnowBandit(name)
     local base=name:lower():gsub("%s*%[[^%]]*%]%s*$",""):gsub("%s+$","")
     return base=="snow bandit" or base=="snow bandits" or base=="bandido da neve" or base=="bandidos da neve"
@@ -6,7 +10,7 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
     if not bringEnabled or bringLimit<=1 then return end
     local nearby={}
     for _,npc in ipairs(folder:GetChildren()) do
-        if npc~=target and (npc.Name==target.Name or (hub.isSnowBandit(target.Name) and hub.isSnowBandit(npc.Name))) and not skipActive(npc) then
+        if npc~=target and (npc.Name==target.Name or (hub.isMonkeyName(target.Name) and hub.isMonkeyName(npc.Name)) or (hub.isSnowBandit(target.Name) and hub.isSnowBandit(npc.Name))) and not skipActive(npc) then
             local body=npc:FindFirstChild("HumanoidRootPart")
             local health=npc:FindFirstChildOfClass("Humanoid")
             if body and body:IsA("BasePart") and not body.Anchored and health and health.Health>0 then

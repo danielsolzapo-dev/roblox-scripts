@@ -103,6 +103,7 @@ onFarmLevel=function(enabled)
                 and ((boss and Settings.AutoClick and os.clock()<deadlineBoss and bosses.ready(boss))
                     or not boss)
         end
+        local monkeys=mission.NaemQuest=="JungleQuest" and mission.LevelQuest==1 and not boss
         local snowBandits=mission.NaemQuest=="SnowQuest" and mission.LevelQuest==1
         local lastCombatPoint,pointHeight
         local formation={slots={}}
@@ -124,6 +125,7 @@ onFarmLevel=function(enabled)
         end
         local function inArea(position)
             if desert and not desertGround(position) then return false end
+            if monkeys then return true end
             if not route or hub:seaPlace()~=2753915549 then return true end
             for _,point in ipairs(route) do
                 if (point.Position-position).Magnitude<=100 then return true end
@@ -139,6 +141,7 @@ onFarmLevel=function(enabled)
                 for _,npc in ipairs(enemies:GetChildren()) do
                     if (boss and npc==boss.npc) or (not boss and (npc.Name==mission.NameMon or npc.Name==mission.Ms))
                         or (not boss and mission.NaemQuest=="SkyExp1Quest" and npc.Name==mission.Ms:match("^(.-) %["))
+                        or (monkeys and hub.isMonkeyName(npc.Name))
                         or (not boss and snowBandits and hub.isSnowBandit(npc.Name)) then
                         local p=npc:FindFirstChild("HumanoidRootPart")
                         local h=npc:FindFirstChildOfClass("Humanoid")
@@ -159,10 +162,11 @@ onFarmLevel=function(enabled)
                 if desert and lastCombatPoint and not desertGround(lastCombatPoint.Position-Vector3.new(0,pointHeight,0)) then
                     lastCombatPoint=nil
                 end
+                if monkeys and route then pending=nil end
                 if pending then
                     status((pending.reason or "Alvo em pausa").." • nova tentativa em "..math.max(1,math.ceil(pending.untilTime-os.clock())).."s")
                 else
-                    status("Procurando "..mission.NameMon)
+                    status("Procurando "..mission.NameMon..(monkeys and route and (" • ponto "..index.."/"..#route) or ""))
                 end
                 if pending and not lastCombatPoint then
                     lastCombatPoint,pointHeight=root.CFrame,hub.farmHeight()

@@ -20,7 +20,18 @@ for _,lv in ipairs({59,60,70,74,75,89,90}) do
         end
     end
 end
-print("PASS DesertQuest")
+for level=9,15 do
+    local q=CheckQuest(level,2753915549)
+    if level>=10 and level<=14 then
+        assert(q.NameMon=="Monkey" and q.LevelQuest==1 and #q.patrol==7 and q.CFrameMon==q.patrol[1])
+        local seen={}
+        for _,p in ipairs(q.patrol) do
+            assert(#p==12 and not seen[p[1]] and p[2]>15 and p[2]<32)
+            seen[p[1]]=true
+        end
+    else assert(q.NameMon~="Monkey") end
+end
+print("PASS DesertQuest and JungleQuest")
 end
 local extraOptions,hub,demo={},{},{}
 ${section('local function activity()', 'task.spawn(')}
@@ -77,6 +88,7 @@ part.Position=vector.zero
 local function fighting()return true end
 local function inArea()return true end
 do
+local monkeys=false
 local snowBandits=true
 local mission={NameMon="Snow Bandits",Ms="Snow Bandit [Lv. 90]"}
 local npc={Name="Bandido da Neve [Nv. 90]",FindFirstChild=function()return {Position=vector.zero}end,FindFirstChildOfClass=function()return {Health=900}end}
@@ -94,6 +106,12 @@ local missing,paused=selectSnow()
 assert(not missing and paused.reason=="Sem dano")
 skippedNPCs[npc]=nil
 assert(selectSnow()==npc)
+monkeys=true snowBandits=false
+mission={NameMon="Monkey",Ms="Monkey [Lv. 14]"}
+npc.Name="Macaco [Nv. 14]"
+assert(selectSnow()==npc)
+npc.Name="Gorilla"
+assert(selectSnow()==nil)
 print("PASS SnowQuest selection and pause")
 end
 local hoverStep,lastCombatPoint,pointHeight
