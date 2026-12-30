@@ -48,6 +48,12 @@ do
             end
         end
     end
+    local function addSightPoints(points,pos)
+        table.insert(points,pos)
+        for _,delta in ipairs({Vector3.new(0,2,0),Vector3.new(0,-2,0),Vector3.new(1.5,0,0),Vector3.new(-1.5,0,0),Vector3.new(0,0,1.5),Vector3.new(0,0,-1.5)}) do
+            table.insert(points,pos+delta)
+        end
+    end
     local function updateView()
         local cam=workspace.CurrentCamera
         local map=workspace:FindFirstChild("Map")
@@ -58,10 +64,14 @@ do
             hub.restoreFarmView()
             return
         end
-        local targets={root.Position}
+        local targets={}
+        addSightPoints(targets,root.Position)
         local enemy=hub.farmEnemy
         local p=enemy and enemy:FindFirstChild("HumanoidRootPart")
-        if p then table.insert(targets,p.Position) end
+        if p then
+            addSightPoints(targets,p.Position)
+            table.insert(targets,(root.Position+p.Position)*0.5)
+        end
         local keep={}
         for _,part in ipairs(cam:GetPartsObscuringTarget(targets,{char})) do
             if part:IsA("BasePart") and part:IsDescendantOf(map) and part.Transparency<0.95 then
@@ -75,9 +85,9 @@ do
         hub.restoreFarmView(keep)
     end
     local elapsed=0
-    hub:on(RunService.Heartbeat,function(dt)
+    hub:on(RunService.RenderStepped or RunService.Heartbeat,function(dt)
         elapsed+=dt
-        if elapsed<0.12 or (not demo.AutoFarmLevel and not next(faded)) then return end
+        if elapsed<0.06 or (not demo.AutoFarmLevel and not next(faded)) then return end
         elapsed=0
         if not pcall(updateView) then hub.restoreFarmView() end
     end)

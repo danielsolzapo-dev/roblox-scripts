@@ -46,10 +46,22 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
         end
     end
     local count=math.min(#nearby,bringLimit-1)
+    -- Se dois NPCs trocaram de lugar, preserve as posições físicas válidas.
+    for i=1,count do
+        local body=nearby[i].body
+        for index=1,6 do
+            if spots[index] and not used[index] and (body.Position-spots[index]).Magnitude<4 then
+                slots[body]=index
+                keep[body]=true
+                used[index]=true
+                break
+            end
+        end
+    end
     for i=1,count do
         local body=nearby[i].body
         local index=slots[body]
-        if index and spots[index] and not used[index] then
+        if not keep[body] and index and spots[index] and not used[index] then
             keep[body]=true
             used[index]=true
         end
@@ -70,13 +82,19 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
         end
         local spot=spots[slots[body]]
         local crowded=false
+        local occupied=false
         if spot then
-            crowded=(body.Position-anchor.Position).Magnitude<4
+            occupied=anchor.primary and (anchor.primary-spot).Magnitude<4
+            crowded=(body.Position-anchor.Position).Magnitude<5
             for j=1,count do
-                if j~=i and (body.Position-nearby[j].body.Position).Magnitude<4 then crowded=true break end
+                if j~=i then
+                    local other=nearby[j].body.Position
+                    if (body.Position-other).Magnitude<5 then crowded=true end
+                    if (spot-other).Magnitude<4 then occupied=true end
+                end
             end
         end
-        if spot and (body.Position-spot).Magnitude>(crowded and 1 or 2.5)
+        if spot and not occupied and (body.Position-spot).Magnitude>(crowded and 1 or 1.75)
             and hub.canAdjustMob(body,spot,os.clock(),crowded) then
             body.CFrame=CFrame.lookAt(spot,anchor.Position)
             hub.stopFarmMotion(body)

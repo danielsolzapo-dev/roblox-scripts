@@ -54,7 +54,10 @@ function hub:on(_,fn) tick=fn end
 local roof={Parent=true,Transparency=0,LocalTransparencyModifier=0.2,IsA=function()return true end,IsDescendantOf=function()return true end}
 local Players={LocalPlayer={Character={FindFirstChild=function()return {Position=vector.zero}end}}}
 Enum.CameraType={Custom=1}
-workspace.CurrentCamera={CameraType=1,GetPartsObscuringTarget=function()return {roof}end}
+workspace.CurrentCamera={CameraType=1,GetPartsObscuringTarget=function(_,points)
+    if #points>=7 and points[2].Y==2 then return {roof} end
+    return {}
+end}
 workspace.FindFirstChild=function()return {}end
 ${fs.readFileSync('Movement/Village.lua','utf8')}
 demo.quest={NaemQuest="BuggyQuest1",NameMon="Brute"}
@@ -164,7 +167,16 @@ npc.Name="Macaco [Nv. 14]"
 assert(selectSnow()==npc)
 npc.Name="Gorilla"
 assert(selectSnow()==nil)
-print("PASS SnowQuest selection and pause")
+monkeys=false
+mission={NaemQuest="DesertQuest",NameMon="Desert Bandit"}
+npc.Name=mission.NameMon
+npc.FindFirstChildOfClass=function()return {Health=900,MaxHealth=900}end
+local hurt={Name=npc.Name,FindFirstChild=function()return {Position=vec(12,0,0)}end,FindFirstChildOfClass=function()return {Health=90,MaxHealth=900}end}
+enemies.GetChildren=function()return {npc,hurt}end
+assert(selectSnow()==hurt)
+hurt.FindFirstChild=function()return {Position=vec(70,0,0)}end
+assert(selectSnow()==npc)
+print("PASS SnowQuest selection and pause, Desert focus")
 end
 local hoverStep,lastCombatPoint,pointHeight
 local obstacles={}
@@ -230,6 +242,14 @@ end
 list[1],list[5]=list[5],list[1]
 bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
 for _,n in list do assert(n.body.CFrame==nil) end
+do
+    local a,b=list[1].body,list[2].body
+    local x,y=formation.slots[a],formation.slots[b]
+    a.Position,b.Position=b.Position,a.Position
+    bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
+    assert(formation.slots[a]==y and formation.slots[b]==x and not a.CFrame and not b.CFrame)
+    print("PASS swapped slots without extra movement")
+end
 -- Retirada, reposição e limite sem redistribuir sobreviventes.
 local removed=table.remove(list,3)
 bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
@@ -253,6 +273,17 @@ assert(not hub.clearFarmBody(vector.zero,obstacles))
 local _,free,moved=bringSameType(enemies,enemy,part,inArea,obstacles,formation.slots)
 assert(free==0 and moved==0)
 solid=false
+do
+    local body={Position=vec(20,0,0),IsA=function()return true end}
+    local single={GetChildren=function()return {{Name="NPC",FindFirstChild=function()return body end,FindFirstChildOfClass=function()return life end}}end}
+    local anchor={Position=vector.zero,primary=vec(8,0,0)}
+    local _,_,moves=bringSameType(single,enemy,anchor,inArea,obstacles,{})
+    assert(moves==0 and body.CFrame==nil)
+    anchor.primary=vector.zero
+    local _,_,retry=bringSameType(single,enemy,anchor,inArea,obstacles,{})
+    assert(retry==1)
+    print("PASS occupied slot and recovery")
+end
 local FastAttack,Settings,seen={Distance=100},{},{}
 do
 local Player={DistanceFromCharacter=function(_,p)return p end}

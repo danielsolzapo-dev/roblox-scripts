@@ -163,8 +163,9 @@ onFarmLevel=function(enabled)
                             if not pending or pause.untilTime<pending.untilTime then pending=pause end
                         elseif p and h and h.Health>0 and inArea(p.Position) then
                             local distance=(root.Position-p.Position).Magnitude
-                            if village and distance<65 and h.MaxHealth>0 then
-                                distance+=24*h.Health/h.MaxHealth
+                            if not boss and (village or mission.NaemQuest=="DesertQuest") and distance<65 and h.MaxHealth>0 then
+                                -- Bônus limitado para finalizar alvos próximos sem penalizar os saudáveis.
+                                distance-=math.min(24,65-distance)*(1-math.clamp(h.Health/h.MaxHealth,0,1))
                             end
                             if distance<nearest then
                                 nearest,enemy,part,life=distance,npc,p,h
@@ -234,6 +235,7 @@ onFarmLevel=function(enabled)
                 local grouped=not boss and bringEnabled and bringLimit>1
                 local rejected=false
                 if grouped then
+                    formation.slots[part]=nil
                     local old=formation.point
                     if old and (old-previous).Magnitude<=16
                         and hub.safeFarmFloor(old,obstacles,inArea)
@@ -318,6 +320,10 @@ onFarmLevel=function(enabled)
                         hub.farmFollow,hub.farmEnemy=follow,enemy
                         hub.farmGroup=nil
                         follow()
+                        if center and (not bringEnabled or bringLimit<=1) then
+                            center=nil
+                            formation={slots={}}
+                        end
                         if center and validTarget() then
                             local drift=(part.Position-center).Magnitude
                             if not part.Anchored and drift>1.5
@@ -328,7 +334,7 @@ onFarmLevel=function(enabled)
                                 part.CFrame=part.CFrame+(center-part.Position)
                                 hub.stopFarmMotion(part)
                             end
-                            local count,free,moved=bringSameType(enemies,enemy,{Position=center},inArea,obstacles,formation.slots)
+                            local count,free,moved=bringSameType(enemies,enemy,{Position=center,primary=part.Position},inArea,obstacles,formation.slots)
                             local members={[enemy]=true}
                             for body in pairs(formation.slots) do
                                 if body.Parent then members[body.Parent]=true end
@@ -356,10 +362,10 @@ onFarmLevel=function(enabled)
                             hub.farmLog("COMBATE",enemy.Name.." | HP="..life.Health.."/"..life.MaxHealth.." | distância="..
                                 math.floor((root.Position-part.Position).Magnitude).." | arma="..tool.Name.." | ativa="..tostring(tool.Enabled))
                         end
-                        if stalled(enemy,life,watch,Settings.AutoClick and tool.Enabled,village) then
+                        if stalled(enemy,life,watch,Settings.AutoClick and tool.Enabled,village or mission.NaemQuest=="DesertQuest") then
                             if hub.motionTrace then hub.motionTrace("SEM_DANO",root,above().Position,part,life.Health,"envios="..tostring((hub.farmAttempts or 0)-attempts)) end
                             status("Sem dano • pulando "..enemy.Name)
-                            if village then formation={slots={}} end
+                            if village or mission.NaemQuest=="DesertQuest" then formation={slots={}} end
                             lastCombatPoint=nil
                             nextMove=0
                             break
