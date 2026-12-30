@@ -43,7 +43,7 @@ do
     function hub.restoreFarmView(keep)
         for part,old in pairs(faded) do
             if not keep or not keep[part] then
-                if part.Parent and math.abs(part.LocalTransparencyModifier-0.85)<0.0001 then part.LocalTransparencyModifier=old end
+                if part.Parent and math.abs(part.LocalTransparencyModifier-0.97)<0.0001 then part.LocalTransparencyModifier=old end
                 faded[part]=nil
             end
         end
@@ -59,7 +59,7 @@ do
         local map=workspace:FindFirstChild("Map")
         local char=Players.LocalPlayer.Character
         local root=char and char:FindFirstChild("HumanoidRootPart")
-        if not demo.AutoFarmLevel or not hub.villageFarm(demo.quest) or not map or not root
+        if not demo.AutoFarmLevel or not demo.quest or demo.quest.boss or not map or not root
             or not cam or cam.CameraType~=Enum.CameraType.Custom then
             hub.restoreFarmView()
             return
@@ -74,11 +74,11 @@ do
         end
         local keep={}
         for _,part in ipairs(cam:GetPartsObscuringTarget(targets,{char})) do
-            if part:IsA("BasePart") and part:IsDescendantOf(map) and part.Transparency<0.95 then
+            if part:IsA("BasePart") and part:IsDescendantOf(map) and part.Transparency<0.97 then
                 keep[part]=true
-                if part.LocalTransparencyModifier<0.85 then
+                if part.LocalTransparencyModifier<0.97 then
                     faded[part]=faded[part] or part.LocalTransparencyModifier
-                    part.LocalTransparencyModifier=0.85
+                    part.LocalTransparencyModifier=0.97
                 end
             end
         end

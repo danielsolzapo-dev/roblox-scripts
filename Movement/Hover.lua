@@ -52,6 +52,7 @@ local function directTween(root,target,valid,arrivedElsewhere)
     if hub.questTween then hub.questTween:Cancel() end
     hub.questTween=tween
     local ok,arrived=pcall(function()
+        if hub.travelClip then hub.travelClip(tween,parent) end
         RunService:BindToRenderStep(key,Enum.RenderPriority.Camera.Value-1,apply)
         tween:Play()
         while tween.PlaybackState==Enum.PlaybackState.Playing do
@@ -59,12 +60,12 @@ local function directTween(root,target,valid,arrivedElsewhere)
             if hub.dead or hub.questTween~=tween or root.Parent~=parent or not valid() then
                 return false
             end
-            apply()
         end
         if tween.PlaybackState~=Enum.PlaybackState.Completed or hub.questTween~=tween then return false end
         apply()
         return valid()
     end)
+    if hub.travelClip then hub.travelClip(tween) end
     RunService:UnbindFromRenderStep(key)
     if hub.questTween==tween then hub.questTween=nil end
     if tween.PlaybackState==Enum.PlaybackState.Playing then tween:Cancel() end

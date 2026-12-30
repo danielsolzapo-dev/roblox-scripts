@@ -641,7 +641,8 @@ local function icon(parent,name,pos)
 end
 
 function Window:Destroy()
-    if self.dead then return end
+    if self.dead or self.destroying then return end
+    self.destroying=true
 
     local function guarded(name,fn)
         if not fn then return end
@@ -654,8 +655,9 @@ function Window:Destroy()
     if self.dirty and self.persist then
         guarded("persist",function() self.persist(true) end)
     end
-    self.dead=true
+    guarded("cleanupHunt",self.cleanupHunt)
     guarded("clearMisc",self.clearMisc)
+    self.dead=true
     guarded("clearUtilities",self.clearUtilities)
     guarded("clearMovement",self.clearMovement)
     guarded("clearESP",self.clearESP)

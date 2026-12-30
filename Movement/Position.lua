@@ -72,3 +72,28 @@ function hub.openFarmPoint(origin,params,inArea)
         end
     end
 end
+
+function hub.prisonPoint(origin,params,inArea)
+    local h=hub.farmHeight()
+    local function clear(p)
+        local ceiling=workspace:Raycast(p,Vector3.new(0,h+2,0),params)
+        local height=ceiling and math.min(h,math.floor(ceiling.Distance-2.1)) or h
+        while height>=7 do
+            if hub.clearFarmBody(p+Vector3.new(0,height,0),params) then return height end
+            if height==7 then break end
+            height=math.max(7,height-4)
+        end
+    end
+    for _,radius in ipairs({0,5,10}) do
+        for i=0,(radius==0 and 0 or 7) do
+            local a=i*math.pi/4
+            local offset=Vector3.new(math.cos(a)*radius,0,math.sin(a)*radius)
+            local p=radius==0 and origin or origin+offset
+            if (radius==0 or not workspace:Raycast(origin,offset,params)) and hub.safeFarmFloor(p,params,inArea)
+                and hub.clearFarmBody(p,params) then
+                local height=clear(p)
+                if height then return p,height end
+            end
+        end
+    end
+end

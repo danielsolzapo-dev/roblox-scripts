@@ -44,7 +44,15 @@ do
     end
     local function watchGroup(members)
         for npc,slot in pairs(active) do
-            if not members[npc] or slot.life~=npc:FindFirstChildOfClass("Humanoid") then detach(npc) end
+            if slot.life~=npc:FindFirstChildOfClass("Humanoid") then
+                detach(npc)
+            elseif members[npc] then
+                slot.left=nil
+            elseif not slot.left then
+                slot.left=os.clock()
+            elseif os.clock()-slot.left>=1 then
+                detach(npc)
+            end
         end
         for npc in pairs(members) do
             local life=npc:FindFirstChildOfClass("Humanoid")
@@ -56,12 +64,14 @@ do
                     if active[npc]~=slot then return end
                     local loss=slot.hp-hp
                     slot.hp=hp
-                    if loss>0 then
+                    if loss<0 then
+                        summary.recovered-=loss
+                    elseif loss>0 then
                         summary.loss+=loss
                         summary.drops+=1
                         item.loss=(item.loss or 0)+loss
                         item.drops=(item.drops or 0)+1
-                        if hp<=0 then summary.deaths+=1 end
+                        if hp<=0 and not slot.dead then slot.dead=true summary.deaths+=1 end
                     end
                 end)
             end
@@ -78,8 +88,8 @@ do
         if not summary then return nil end
         local dt=summary.seconds+(summary.start and os.clock()-summary.start or 0)
         if dt<=0 then return nil end
-        return string.format("Grupo observado %.1fs | envios=%d (%.1f/s) | quedasHP=%d | HP perdido=%.1f (%.1f/s) | mortes=%d",
-            dt,summary.sent,summary.sent/dt,summary.drops,summary.loss,summary.loss/dt,summary.deaths)
+        return string.format("Grupo observado %.1fs | envios=%d (%.1f/s) | quedasHP=%d | HP perdido=%.1f (%.1f/s) | mortes=%d | HP recuperado=%.1f | perda líquida=%.1f",
+            dt,summary.sent,summary.sent/dt,summary.drops,summary.loss,summary.loss/dt,summary.deaths,summary.recovered,summary.loss-summary.recovered)
     end
     function hub.recordGroup(hits)
         batches+=1
@@ -115,7 +125,7 @@ do
         hub.endObservation()
         hub.motionTrace=nil
         if not on then return end
-        summary={seconds=0,loss=0,drops=0,deaths=0,sent=0}
+        summary={seconds=0,recovered=0,loss=0,drops=0,deaths=0,sent=0}
         rows,serial,started,lastSample,lastEvent,previous,lastMode={},0,os.clock(),0,0,nil,nil
         batches,since=0,os.clock()
         counters,ids=setmetatable({}, {__mode="k"}),0
@@ -127,7 +137,7 @@ do
     end
     function hub.motionReport()
         if serial==0 then return hub.motionLast end
-        local out={"SK Hub "..SK_HUB_VERSION.." movimento D4 | place="..game.PlaceId.." | ! = pico"}
+        local out={"SK Hub "..SK_HUB_VERSION.." movimento D5 | place="..game.PlaceId.." | ! = pico"}
         local totals=hub.damageSummary()
         if totals then table.insert(out,totals) end
         for i=math.max(1,serial-359),serial do table.insert(out,rows[(i-1)%360+1]) end

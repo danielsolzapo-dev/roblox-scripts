@@ -3,7 +3,7 @@ local hub=Library:CreateWindow()
 function hub.invokeTimeout(remote,seconds,...)
     local args=table.pack(...)
     local done,ok,result=false,false,nil
-    task.spawn(function()
+    local worker=task.spawn(function()
         local packed=table.pack(pcall(function()
             return remote:InvokeServer(table.unpack(args,1,args.n))
         end))
@@ -12,8 +12,11 @@ function hub.invokeTimeout(remote,seconds,...)
         done=true
     end)
     local deadline=os.clock()+(seconds or 8)
-    while not done and os.clock()<deadline do task.wait(0.05) end
-    if not done then return false,"timeout" end
+    while not done and not hub.dead and os.clock()<deadline do task.wait(0.05) end
+    if not done then
+        pcall(task.cancel,worker)
+        return false,hub.dead and "cancelled" or "timeout"
+    end
     return ok,table.unpack(result,2,result.n)
 end
 do

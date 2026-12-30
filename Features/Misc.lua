@@ -102,18 +102,35 @@ function hub:setupMisc()
     extraOptions.JumpHeight=body:AddSlider("Altura do pulo",4,120,height,function(v) height=v end)
 
     local huntClip=false
+    local clipOwner,clipChar
+    local function applyClip(char)
+        for _,p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") and p.CanCollide then collision(p,"CanCollide",false) end
+        end
+    end
+    function hub.travelClip(owner,char)
+        if char then
+            if char~=me.Character then return end
+            clipOwner,clipChar=owner,char
+            applyClip(char)
+        elseif owner==clipOwner then
+            clipOwner,clipChar=nil,nil
+            if not huntClip and not flags.clip then solid() end
+        end
+    end
     hub.setHuntNoclip=function(on)
         huntClip=on and true or false
-        if not huntClip and not flags.clip then solid() end
+        if not huntClip and not flags.clip and not clipOwner then solid() end
     end
-    toggle(body,"clip","Noclip",function(on) if not on and not huntClip then solid() end end)
+    toggle(body,"clip","Noclip",function(on) if not on and not huntClip and not clipOwner then solid() end end)
     hub:on(RunService.PreSimulation,function()
-        if not flags.clip and not huntClip and not flags.jump then return end
+        if not clipOwner and not flags.clip and not huntClip and not flags.jump then return end
         local char,h=parts()
         if not h or h.Health<=0 or h.Sit then if not huntClip then solid() end return end
-        if flags.clip or huntClip then
-
-            for _,p in ipairs(huntClip and char:GetDescendants() or char:GetChildren()) do
+        if clipOwner and clipChar==char or huntClip then
+            applyClip(char)
+        elseif flags.clip then
+            for _,p in ipairs(char:GetChildren()) do
                 if p:IsA("BasePart") and p.CanCollide then collision(p,"CanCollide",false) end
             end
         end
@@ -438,6 +455,7 @@ function hub:setupMisc()
     extraOptions.WorldTime=period
     extraOptions.AutoEquip=equip
     local function stopMisc()
+        clipOwner,clipChar=nil,nil
         trip=nil
         for _,c in pairs(cleanup) do if c:Get() then c:Set(false) end end
         period:Set("Original")
@@ -481,6 +499,7 @@ function hub:setupMisc()
         stopMisc()
     end
     hub:on(me.CharacterAdded,function()
+        clipOwner,clipChar=nil,nil
         resetAbility("haki")
         resetAbility("ken")
         resetAbility("race")

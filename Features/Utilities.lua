@@ -198,13 +198,8 @@
             if not gui or gui:FindFirstChild("SK_HUB") or shared.SK_HUB_Loading then return end
             shared.SK_HUB_Loading=true
             local ok,err=pcall(function()
-                -- Release público primeiro: o repo principal é privado e o
-                -- HttpGet dele falha no cliente (404). A URL antiga fica
-                -- como reserva e com o texto exato, para a troca de URL do
-                -- workflow de publicação continuar casando (no release ela
-                -- vira a pública também, sem quebrar nada).
+                -- Uma requisição por tentativa na branch de teste.
                 local urls={
-                    "https://raw.githubusercontent.com/danielsolzapo-dev/roblox-scripts/sk-hub-test/Loader.lua",
                     "https://raw.githubusercontent.com/danielsolzapo-dev/roblox-scripts/sk-hub-test/Loader.lua",
                 }
                 local loader,lastErr

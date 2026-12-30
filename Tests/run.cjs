@@ -62,7 +62,13 @@ workspace.FindFirstChild=function()return {}end
 ${fs.readFileSync('Movement/Village.lua','utf8')}
 demo.quest={NaemQuest="BuggyQuest1",NameMon="Brute"}
 tick(0.15)
-assert(roof.LocalTransparencyModifier==0.85)
+assert(roof.LocalTransparencyModifier==0.97)
+demo.quest={NaemQuest="PrisonerQuest",NameMon="Prisoner"}
+tick(0.15)
+assert(roof.LocalTransparencyModifier==0.97)
+demo.quest={NaemQuest="SnowQuest"}
+tick(0.15)
+assert(roof.LocalTransparencyModifier==0.97)
 demo.quest.boss=true
 tick(0.15)
 assert(roof.LocalTransparencyModifier==0.2 and not hub.villageFarm(demo.quest))
@@ -191,6 +197,19 @@ assert(hub.openFarmPoint(vector.zero,obstacles,inArea).X==5)
 solid=true
 assert(hub.openFarmPoint(vector.zero,obstacles,inArea)==nil)
 solid=false
+do
+    local old=workspace.GetPartBoundsInBox
+    npcHeight=20
+    workspace.GetPartBoundsInBox=function(_,cf)return cf.Position.Y>=12 and {true} or {}end
+    local point,height=hub.prisonPoint(vector.zero,obstacles,inArea)
+    assert(point==vector.zero and height==8 and hub.farmHeight()==20)
+    water=true
+    assert(not hub.prisonPoint(vector.zero,obstacles,inArea))
+    water=false
+    workspace.GetPartBoundsInBox=old
+    npcHeight=1
+    print("PASS prison low ceiling, water rejection and saved height")
+end
 local function status()end
 ${section('local center','local watch={}')}
 follow()
@@ -376,15 +395,104 @@ end}
 hub.motionDebug(true)
 hub.groupReport({[a]=true})
 hub.recordGroup({{a}})
-cb(70) cb(80) cb(0)
+cb(70)
+hub.groupReport({})
+assert(not detached)
+cb(80)
+hub.groupReport({[a]=true})
+cb(0)
 hub.endObservation()
 assert(detached)
 cb(0)
 local totals=hub.damageSummary()
 assert(totals:find("envios=1 ",1,true) and totals:find("quedasHP=2",1,true))
 assert(totals:find("HP perdido=110.0",1,true) and totals:find("mortes=1",1,true))
-print("PASS rotation, D4 and group sizes 1-6")
+assert(totals:find("HP recuperado=10.0",1,true) and totals:find("perda líquida=100.0",1,true))
+print("PASS rotation, D5 and group sizes 1-6")
 print("PASS activity, motion, jump, formation, attack")
+do
+local hub,flags,char={},{},{}
+local me={Character=char}
+local a={CanCollide=true,IsA=function()return true end}
+local b={CanCollide=false,IsA=a.IsA}
+function char:GetDescendants()return {a,b}end
+${section('local function memory()', 'local world=tab:CreateSection')}
+local collision,solid=memory()
+${section('local huntClip=false','toggle(body,"clip"')}
+hub.travelClip(1,char)
+hub.travelClip(2,char)
+hub.travelClip(1)
+assert(not a.CanCollide)
+hub.travelClip(2)
+assert(a.CanCollide and not b.CanCollide)
+hub.setHuntNoclip(true)
+hub.travelClip(3,char)
+hub.travelClip(3)
+assert(not a.CanCollide)
+hub.setHuntNoclip(false)
+assert(a.CanCollide)
+local root={Parent=char,Position=vector.zero}
+local goal={Position=vec(45,0,0)}
+local Instance={new=function()return {Destroy=function()end}end}
+local TweenInfo={new=function()end}
+local Enum={EasingStyle={},RenderPriority={Camera={Value=5}},PlaybackState={Playing=1,Completed=2}}
+local game={GetService=function()return {GenerateGUID=function()return "id"end}end}
+local TweenService,mode={}
+function TweenService:Create(path)
+    return {Play=function(t)
+        assert(not a.CanCollide)
+        if mode=="error" then error("mock") end
+        path.Value=goal
+        t.PlaybackState=1
+    end,Cancel=function(t)t.PlaybackState=3 end,Destroy=function()end}
+end
+local RunService={Heartbeat={}}
+function RunService:BindToRenderStep(key,priority,fn)self.render=fn end
+function RunService:UnbindFromRenderStep()self.render=nil end
+function RunService.Heartbeat:Wait()
+    RunService.render()
+    hub.questTween.PlaybackState=mode=="cancel" and 3 or 2
+end
+${section('local function directTween','local tweenToQuest')}
+for _,test in ipairs({"success","cancel","error"}) do
+    mode=test
+    local ok,result=pcall(directTween,root,goal,function()return true end)
+    assert(ok==(mode~="error") and (not ok or result==(mode=="success")))
+    assert(a.CanCollide and not b.CanCollide and not hub.questTween and not RunService.render)
+end
+print("PASS tween noclip, replacement, success, cancellation and error")
+end
+do
+local hub,time,cancelled={},0,0
+local os={clock=function()return time end}
+local task={spawn=function(fn)local thread=coroutine.create(fn) assert(coroutine.resume(thread)) return thread end,
+wait=function(dt)time+=dt end,cancel=function(t)coroutine.close(t) cancelled+=1 end}
+${section('function hub.invokeTimeout','local ids={2753915549').trim().replace(/do$/,'')}
+for i=1,100 do
+    local ok,msg=hub.invokeTimeout({InvokeServer=function()coroutine.yield()end},0.1)
+    assert(not ok and msg=="timeout")
+end
+assert(cancelled==100)
+local ok,a,b,c=hub.invokeTimeout({InvokeServer=function()return 1,nil,3 end},1)
+assert(ok and a==1 and b==nil and c==3)
+print("PASS 100 local timeouts and successful response")
+end
+do
+local time,mode=0,"timeout"
+local os={clock=function()return time end}
+local task={wait=function(dt)time+=dt end,spawn=function(fn)if mode=="ok" then fn() end end}
+local lastSubmit={}
+local function buy()return "ok" end
+${section('local function submit(item,style,token,valid)','local function journey(token,id,item,style)')}
+local function valid()return true end
+local token={}
+local result=submit({"A"},true,token,valid)
+assert(token.closed and result:find("Sem confirmação",1,true))
+mode="ok"
+token={}
+assert(submit({"B"},true,token,valid)=="ok" and not token.closed)
+print("PASS shop timeout and successful follow-up")
+end
 `)
 
 

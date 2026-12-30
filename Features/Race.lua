@@ -909,12 +909,14 @@ do
                 local function cleanupHunt()
                     if huntCleaned then return end
                     huntCleaned=true
+                    if hub.cleanupHunt==cleanupHunt then hub.cleanupHunt=nil end
                     hub.pvpTarget=nil
-                    if silentHook then silentHook() end
+                    if silentHook then pcall(silentHook) end
                     stickConn:Disconnect()
                     restoreClick()
                     if hub.setHuntNoclip then hub.setHuntNoclip(false) end
                 end
+                hub.cleanupHunt=cleanupHunt
                 local prevTarget,prevHum,lastStateCheck=nil,nil,0
                 local function checkDeliver(retries)
                     for i=1,retries do

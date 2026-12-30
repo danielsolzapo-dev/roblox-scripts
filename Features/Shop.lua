@@ -177,7 +177,7 @@ do
         end)
         local deadline=os.clock()+15
         while not done and valid() and os.clock()<deadline do task.wait(0.1) end
-        token.closed=true
+        token.closed=not done or not ok
         if not done then return "Sem confirmação. Confira a mochila antes de repetir." end
         return ok and answer or "Erro ao solicitar compra."
     end
@@ -201,7 +201,7 @@ do
         if resume then autoFarmLevel:Set(false,false,true) end
         local run=farmRun
         local function valid()
-            return not hub.dead and busy==token and not token.cancel and hub.stopSerial==serial
+            return not hub.dead and busy==token and not token.closed and not token.cancel and hub.stopSerial==serial
                 and me.Character==char and root.Parent==char and human.Health>0 and run==farmRun
         end
         local function go()
@@ -220,6 +220,7 @@ do
             if (root.Position-entry[2].Position).Magnitude>9 then return "Professor distante. Pedido cancelado." end
             progress("Solicitando "..item[1])
             local msg=submit(item,style,token,valid)
+            if not valid() then return msg end
 
             if id=="BuyElectro" and valid() and not hub.findMelee(key(item[1])) then
                 progress("Procurando nuvem carregada...")
@@ -423,6 +424,7 @@ do
                 if style then purchaseButton.Text=item[1].." • aguardando…" end
                 local function finish(msg)
                     if busy~=token then return end
+                    token.closed=true
                     busy=nil
                     if hub.dead then return end
                     info:Set(msg,true)

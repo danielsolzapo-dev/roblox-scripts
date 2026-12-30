@@ -104,6 +104,7 @@ onFarmLevel=function(enabled)
                 and ((boss and Settings.AutoClick and os.clock()<deadlineBoss and bosses.ready(boss))
                     or not boss)
         end
+        local prison=not boss and mission.NaemQuest=="PrisonerQuest"
         local village=not boss and hub.villageFarm(mission)
         local danger,nextScan=nil,0
         local function safeZone(p)
@@ -188,6 +189,10 @@ onFarmLevel=function(enabled)
                     lastCombatPoint,pointHeight=away,hub.farmHeight()
                 end
                 if monkeys and route then pending=nil end
+                if prison and route and pending and pending.reason=="Obstáculo" then
+                    pending=nil
+                    if not lastCombatPoint then nextMove=0 end
+                end
                 if pending then
                     status((pending.reason or "Alvo em pausa").." • nova tentativa em "..math.max(1,math.ceil(pending.untilTime-os.clock())).."s")
                 else
@@ -199,6 +204,20 @@ onFarmLevel=function(enabled)
                     local base=mission.CFrameMon or root.CFrame
                     if route then base=route[index] end
                     pointHeight=hub.farmHeight()
+                    if prison and route then
+                        local params=RaycastParams.new()
+                        params.RespectCanCollide=true
+                        params.FilterType=Enum.RaycastFilterType.Exclude
+                        params.FilterDescendantsInstances={character,enemies,workspace:FindFirstChild("NPCs")}
+                        local point,height=hub.prisonPoint(base.Position,params,inArea)
+                        if not point then
+                            index=index%#route+1
+                            task.wait(0.25)
+                            continue
+                        end
+                        base=CFrame.new(point)
+                        pointHeight=height
+                    end
                     local waitPoint=base+Vector3.new(0,pointHeight,0)
                     if not tweenToQuest(root,waitPoint,fighting) or not fighting() then break end
                     lastCombatPoint=waitPoint
@@ -213,7 +232,7 @@ onFarmLevel=function(enabled)
                             if hoverStep==holdPosition then hoverStep=nil end
                             return
                         end
-                        local goal=lastCombatPoint+Vector3.new(0,hub.farmHeight()-pointHeight,0)
+                        local goal=prison and lastCombatPoint or lastCombatPoint+Vector3.new(0,hub.farmHeight()-pointHeight,0)
                         if hub.motionTrace then hub.motionTrace("ESPERA",root,goal.Position) end
                         hub.stopFarmMotion(root)
                         root.CFrame=goal
@@ -230,6 +249,7 @@ onFarmLevel=function(enabled)
                 obstacles.FilterType=Enum.RaycastFilterType.Exclude
                 obstacles.FilterDescendantsInstances={character,enemies}
                 local center
+                local travelHeight,standOff=hub.farmHeight(),Vector3.zero
                 local nextCheck,blocked=0,false
                 local previous=part.Position
                 local grouped=not boss and bringEnabled and bringLimit>1
@@ -260,10 +280,25 @@ onFarmLevel=function(enabled)
                         return false
                     end
                     previous=p
-                    if center and os.clock()>=nextCheck then
+                    if (center or prison) and os.clock()>=nextCheck then
                         nextCheck=os.clock()+0.4
-                        blocked=not hub.clearFarmBody(center+Vector3.new(0,hub.farmHeight(),0),obstacles)
-                        if blocked then
+                        if prison then
+                            local origin=center or p
+                            local point,height=hub.prisonPoint(origin,obstacles,inArea)
+                            blocked=not point
+                            if point then
+                                travelHeight=height
+                                if grouped and (point-origin).Magnitude>0.1 then
+                                    center=point
+                                    formation={point=center,slots={}}
+                                elseif not grouped then
+                                    standOff=point-origin
+                                end
+                            end
+                        else
+                            blocked=not hub.clearFarmBody(center+Vector3.new(0,hub.farmHeight(),0),obstacles)
+                        end
+                        if blocked and not prison then
                             local alternate=hub.openFarmPoint(p,obstacles,inArea)
                             if alternate then
                                 center=alternate
@@ -272,7 +307,7 @@ onFarmLevel=function(enabled)
                             end
                         end
                         if blocked then
-                            if hub.motionTrace then hub.motionTrace("OBSTACULO",root,center,part,life.Health) end
+                            if hub.motionTrace then hub.motionTrace("OBSTACULO",root,center or p,part,life.Health) end
                             rejected=true
                             skippedNPCs[enemy]={reason="Obstáculo",untilTime=os.clock()+3,life=life,hp=life.Health}
                             formation={slots={}}
@@ -288,7 +323,7 @@ onFarmLevel=function(enabled)
                 end
                 status("Indo até "..enemy.Name)
                 local function above()
-                    return CFrame.new((center or part.Position)+Vector3.new(0,hub.farmHeight(),0))
+                    return CFrame.new((center or part.Position+standOff)+Vector3.new(0,prison and travelHeight or hub.farmHeight(),0))
                 end
                 local function follow()
                     if not validTarget() then
@@ -296,7 +331,7 @@ onFarmLevel=function(enabled)
                         if fighting() then hub.stopFarmMotion(root) end
                         return
                     end
-                    lastCombatPoint,pointHeight=above(),hub.farmHeight()
+                    lastCombatPoint,pointHeight=above(),prison and travelHeight or hub.farmHeight()
                     if hub.motionTrace then hub.motionTrace("COMBATE",root,lastCombatPoint.Position,part,life.Health) end
                     hub.stopFarmMotion(root)
                     root.CFrame=lastCombatPoint
