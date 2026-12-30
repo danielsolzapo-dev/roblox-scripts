@@ -40,23 +40,33 @@ for _,level in ipairs({190,210}) do
     local now,calls,label=0,0,""
     local os={clock=function()return now end}
     local root={CFrame=mission.CFrameQuest}
-    local hub={farmHeight=function()return 20 end}
+    local selected=20
+    local hub={farmHeight=function(isPrison)assert(isPrison) return selected end,stopFarmMotion=function()end}
+    local Vector3={new=function(x,y,z)return {x,y,z}end}
+    local mt={}
+    mt.__add=function(cf,v)return setmetatable({cf[1]+v[1],cf[2]+v[2],cf[3]+v[3]},mt)end
+    for _,cf in ipairs(route) do setmetatable(cf,mt) end
     local function fighting()return true end
     local function status(msg)label=msg end
     local function tweenToQuest(_,goal)
         calls+=1
-        assert(goal==route[(calls-1)%5+1] and goal~=mission.CFrameQuest)
+        local base=route[(calls-1)%5+1]
+        assert(goal[1]==base[1] and goal[3]==base[3] and math.abs(goal[2]-base[2]-selected)<0.001)
         return true
     end
     for i=1,12 do
         local pending=i>1 and {reason="Obstáculo"} or nil
         ${section('if monkeys and route then pending=nil end','                if lastCombatPoint then\n                    local function holdPosition')}
         assert(calls==math.ceil(i/2) and label:find("ponto",1,true))
+        selected=i%2==1 and 30 or 4
+        ${section('local function holdPosition()', 'hoverStep=holdPosition')}
+        holdPosition()
+        assert(math.abs(root.CFrame[2]-route[(calls-1)%5+1][2]-selected)<0.001)
         now+=1
     end
     assert(calls==6)
 end
-print("PASS Prisoner patrol, exact CFrames, cooldown and wraparound")
+print("PASS Prisoner patrol, configured height and live changes, cooldown and wraparound")
 print("PASS DesertQuest and JungleQuest")
 end
 local extraOptions,hub,demo={},{},{}
@@ -228,7 +238,13 @@ do
     npcHeight=20
     workspace.GetPartBoundsInBox=function(_,cf)return cf.Position.Y>=12 and {true} or {}end
     local point,height=hub.prisonPoint(vector.zero,obstacles,inArea)
-    assert(point==vector.zero and height==8 and hub.farmHeight()==20)
+    assert(not point and not height)
+    workspace.GetPartBoundsInBox=old
+    for _,h in ipairs({1,4,7,15,20,30}) do
+        npcHeight=h
+        point,height=hub.prisonPoint(vector.zero,obstacles,inArea)
+        assert(point==vector.zero and height==h)
+    end
     water=true
     assert(not hub.prisonPoint(vector.zero,obstacles,inArea))
     water=false

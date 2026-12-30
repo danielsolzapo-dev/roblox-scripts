@@ -205,10 +205,8 @@ onFarmLevel=function(enabled)
                 elseif not pending and (not lastCombatPoint or (route and os.clock()>=nextMove)) then
                     local base=mission.CFrameMon or root.CFrame
                     if route then base=route[index] end
-                    pointHeight=hub.farmHeight()
-                    -- O piso pode ainda não estar carregado enquanto o jogador está no guarda.
-                    -- A altura e a validação do espaço de combate só entram após achar um alvo.
-                    local waitPoint=prison and base or base+Vector3.new(0,pointHeight,0)
+                    pointHeight=hub.farmHeight(prison)
+                    local waitPoint=base+Vector3.new(0,pointHeight,0)
                     if not tweenToQuest(root,waitPoint,fighting) or not fighting() then break end
                     lastCombatPoint=waitPoint
                     if route then
@@ -222,7 +220,7 @@ onFarmLevel=function(enabled)
                             if hoverStep==holdPosition then hoverStep=nil end
                             return
                         end
-                        local goal=prison and lastCombatPoint or lastCombatPoint+Vector3.new(0,hub.farmHeight()-pointHeight,0)
+                        local goal=lastCombatPoint+Vector3.new(0,hub.farmHeight(prison)-pointHeight,0)
                         if hub.motionTrace then hub.motionTrace("ESPERA",root,goal.Position) end
                         hub.stopFarmMotion(root)
                         root.CFrame=goal
@@ -239,7 +237,7 @@ onFarmLevel=function(enabled)
                 obstacles.FilterType=Enum.RaycastFilterType.Exclude
                 obstacles.FilterDescendantsInstances={character,enemies}
                 local center
-                local travelHeight,standOff=hub.farmHeight(),Vector3.zero
+                local travelHeight,standOff=hub.farmHeight(prison),Vector3.zero
                 local nextCheck,blocked=0,false
                 local previous=part.Position
                 local grouped=not boss and bringEnabled and bringLimit>1
@@ -270,7 +268,7 @@ onFarmLevel=function(enabled)
                         return false
                     end
                     previous=p
-                    if (center or prison) and os.clock()>=nextCheck then
+                    if (center or prison) and (os.clock()>=nextCheck or (prison and travelHeight~=hub.farmHeight(true))) then
                         nextCheck=os.clock()+0.4
                         if prison then
                             local origin=center or p

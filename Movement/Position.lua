@@ -2,7 +2,8 @@ function hub.stopFarmMotion(root)
     root.AssemblyLinearVelocity=Vector3.zero
     root.AssemblyAngularVelocity=Vector3.zero
 end
-function hub.farmHeight()
+function hub.farmHeight(prison)
+    if prison then return npcHeight end
     return math.max(npcHeight,7)
 end
 hub.bringOrder=setmetatable({}, {__mode="k"})
@@ -74,15 +75,10 @@ function hub.openFarmPoint(origin,params,inArea)
 end
 
 function hub.prisonPoint(origin,params,inArea)
-    local h=hub.farmHeight()
+    local h=hub.farmHeight(true)
     local function clear(p)
         local ceiling=workspace:Raycast(p,Vector3.new(0,h+2,0),params)
-        local height=ceiling and math.min(h,math.floor(ceiling.Distance-2.1)) or h
-        while height>=7 do
-            if hub.clearFarmBody(p+Vector3.new(0,height,0),params) then return height end
-            if height==7 then break end
-            height=math.max(7,height-4)
-        end
+        if not ceiling and hub.clearFarmBody(p+Vector3.new(0,h,0),params) then return h end
     end
     for _,radius in ipairs({0,5,10}) do
         for i=0,(radius==0 and 0 or 7) do
