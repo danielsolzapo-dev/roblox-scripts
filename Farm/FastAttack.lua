@@ -59,6 +59,7 @@ Module.FastAttack = (function()
     local function ProcessEnemies(OthersEnemies, Folder)
         if not Folder then return end
         for _, Enemy in Folder:GetChildren() do
+            if demo.AutoFarmLevel and not hub.pvpTarget and hub.villageFarm(demo.quest) and hub.villageBoss(Enemy.Name) then continue end
             local Head = Enemy:FindFirstChild("Head")
             if Head and IsAlive(Enemy) then
                 local distance = Player:DistanceFromCharacter(Head.Position)

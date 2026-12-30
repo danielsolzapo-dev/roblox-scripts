@@ -20,6 +20,7 @@
 -- @include Farm/Controls.lua
 -- @include Utils/Logger.lua
 -- @include Utils/MotionDebug.lua
+-- @include Movement/Village.lua
 -- @include Movement/Hover.lua
 -- @include Movement/Tween.lua
 -- @include Farm/Mode.lua

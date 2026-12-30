@@ -14,6 +14,7 @@ onFarmLevel=function(enabled)
     hoverStep=nil
     if hub.questTween then hub.questTween:Cancel() end
     local run=farmRun
+    hub.restoreFarmView()
     demo.AutoFarmLevel=enabled
     _G.AutoAcceptQuest=enabled
     demo.quest=nil
@@ -103,6 +104,16 @@ onFarmLevel=function(enabled)
                 and ((boss and Settings.AutoClick and os.clock()<deadlineBoss and bosses.ready(boss))
                     or not boss)
         end
+        local village=not boss and hub.villageFarm(mission)
+        local danger,nextScan=nil,0
+        local function safeZone(p)
+            if not village then return true end
+            if os.clock()>=nextScan then
+                nextScan=os.clock()+0.25
+                danger=hub.villageDanger(workspace:FindFirstChild("Enemies"))
+            end
+            return hub.outsideBoss(p,danger)
+        end
         local monkeys=mission.NaemQuest=="JungleQuest" and mission.LevelQuest==1 and not boss
         local snowBandits=mission.NaemQuest=="SnowQuest" and mission.LevelQuest==1
         local lastCombatPoint,pointHeight
@@ -124,6 +135,7 @@ onFarmLevel=function(enabled)
             return name~="water" and name~="sea" and name~="ocean" and hit.Normal.Y>=0.5
         end
         local function inArea(position)
+            if not safeZone(position) then return false end
             if desert and not desertGround(position) then return false end
             if monkeys then return true end
             if not route or hub:seaPlace()~=2753915549 then return true end
@@ -137,7 +149,8 @@ onFarmLevel=function(enabled)
             local enemy,part,life
             local nearest=math.huge
             local pending
-            if enemies then
+            local retreat=village and not safeZone(root.Position)
+            if enemies and not retreat then
                 for _,npc in ipairs(enemies:GetChildren()) do
                     if (boss and npc==boss.npc) or (not boss and (npc.Name==mission.NameMon or npc.Name==mission.Ms))
                         or (not boss and mission.NaemQuest=="SkyExp1Quest" and npc.Name==mission.Ms:match("^(.-) %["))
@@ -150,6 +163,9 @@ onFarmLevel=function(enabled)
                             if not pending or pause.untilTime<pending.untilTime then pending=pause end
                         elseif p and h and h.Health>0 and inArea(p.Position) then
                             local distance=(root.Position-p.Position).Magnitude
+                            if village and distance<65 and h.MaxHealth>0 then
+                                distance+=24*h.Health/h.MaxHealth
+                            end
                             if distance<nearest then
                                 nearest,enemy,part,life=distance,npc,p,h
                             end
@@ -161,6 +177,14 @@ onFarmLevel=function(enabled)
                 formation={slots={}}
                 if desert and lastCombatPoint and not desertGround(lastCombatPoint.Position-Vector3.new(0,pointHeight,0)) then
                     lastCombatPoint=nil
+                end
+                if retreat then
+                    -- Recuo único para fora do alcance enquanto o boss ocupa a área.
+                    local safeHeight=danger.Y+54
+                    local away=CFrame.new(Vector3.new(root.Position.X,safeHeight,root.Position.Z))
+                    status("Afastando do boss")
+                    if not tweenToQuest(root,away,fighting) or not fighting() then break end
+                    lastCombatPoint,pointHeight=away,hub.farmHeight()
                 end
                 if monkeys and route then pending=nil end
                 if pending then
@@ -253,6 +277,11 @@ onFarmLevel=function(enabled)
                             return false
                         end
                     end
+                    if village and (not safeZone(root.Position) or (center and not safeZone(center))) then
+                        if center and not safeZone(center) then skippedNPCs[enemy]={reason="Boss próximo",untilTime=os.clock()+2,life=life,hp=life.Health} end
+                        formation={slots={}}
+                        return false
+                    end
                     return inArea(p)
                 end
                 status("Indo até "..enemy.Name)
@@ -327,9 +356,10 @@ onFarmLevel=function(enabled)
                             hub.farmLog("COMBATE",enemy.Name.." | HP="..life.Health.."/"..life.MaxHealth.." | distância="..
                                 math.floor((root.Position-part.Position).Magnitude).." | arma="..tool.Name.." | ativa="..tostring(tool.Enabled))
                         end
-                        if stalled(enemy,life,watch,Settings.AutoClick and tool.Enabled) then
+                        if stalled(enemy,life,watch,Settings.AutoClick and tool.Enabled,village) then
                             if hub.motionTrace then hub.motionTrace("SEM_DANO",root,above().Position,part,life.Health,"envios="..tostring((hub.farmAttempts or 0)-attempts)) end
                             status("Sem dano • pulando "..enemy.Name)
+                            if village then formation={slots={}} end
                             lastCombatPoint=nil
                             nextMove=0
                             break

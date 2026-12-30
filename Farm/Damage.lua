@@ -1,11 +1,11 @@
-local function stalled(npc,life,watch,attacking)
+local function stalled(npc,life,watch,attacking,village)
     local now,hp=os.clock(),life.Health
     if not attacking or hp<=0 then
         watch.since=nil
     elseif not watch.since or hp<watch.hp then
         watch.since=now
     elseif now-watch.since>=5 then
-        skippedNPCs[npc]={reason="Sem dano",untilTime=now+15,life=life,hp=hp}
+        skippedNPCs[npc]={reason="Sem dano",untilTime=now+(village and 3 or 15),life=life,hp=hp}
         return true
     end
     watch.hp=hp

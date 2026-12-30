@@ -69,7 +69,15 @@ local function bringSameType(folder,target,anchor,inArea,params,slots)
             end
         end
         local spot=spots[slots[body]]
-        if spot and (body.Position-spot).Magnitude>2.5 and hub.canAdjustMob(body,spot,os.clock()) then
+        local crowded=false
+        if spot then
+            crowded=(body.Position-anchor.Position).Magnitude<4
+            for j=1,count do
+                if j~=i and (body.Position-nearby[j].body.Position).Magnitude<4 then crowded=true break end
+            end
+        end
+        if spot and (body.Position-spot).Magnitude>(crowded and 1 or 2.5)
+            and hub.canAdjustMob(body,spot,os.clock(),crowded) then
             body.CFrame=CFrame.lookAt(spot,anchor.Position)
             hub.stopFarmMotion(body)
             moved+=1

@@ -47,6 +47,37 @@ local vector={create=vec,zero=vec(0,0,0)}
 local Vector3={new=vector.create,zero=vector.zero}
 local CFrame={new=function(p)return {Position=p}end,lookAt=function(p)return {Position=p}end}
 local workspace,Enum={}, {Material={Water="Water"}}
+do
+local tick
+local RunService={Heartbeat={}}
+function hub:on(_,fn) tick=fn end
+local roof={Parent=true,Transparency=0,LocalTransparencyModifier=0.2,IsA=function()return true end,IsDescendantOf=function()return true end}
+local Players={LocalPlayer={Character={FindFirstChild=function()return {Position=vector.zero}end}}}
+Enum.CameraType={Custom=1}
+workspace.CurrentCamera={CameraType=1,GetPartsObscuringTarget=function()return {roof}end}
+workspace.FindFirstChild=function()return {}end
+${fs.readFileSync('Movement/Village.lua','utf8')}
+demo.quest={NaemQuest="BuggyQuest1",NameMon="Brute"}
+tick(0.15)
+assert(roof.LocalTransparencyModifier==0.85)
+demo.quest.boss=true
+tick(0.15)
+assert(roof.LocalTransparencyModifier==0.2 and not hub.villageFarm(demo.quest))
+assert(hub.villageBoss("Bobby [Lv. 55] [Boss]") and hub.villageBoss("Chef") and not hub.villageBoss("Brute"))
+assert(not hub.outsideBoss(vec(12,0,0),vector.zero) and hub.outsideBoss(vec(0,54,0),vector.zero))
+local life={Health=1300}
+local chef={Name="Chef [Lv. 55]",FindFirstChildOfClass=function()return life end,FindFirstChild=function()return {Position=vector.zero} end}
+local folder={GetChildren=function()return {chef}end}
+assert(hub.villageDanger(folder)==vector.zero)
+life.Health=0
+assert(hub.villageDanger(folder)==nil)
+local a,b=hub.villageRoute(vector.zero,vec(90,0,0),function(x,y)return x.X~=y.X and x.Y<40 end)
+assert(a.Y==48 and b.Y==48)
+assert(not hub.villageRoute(vector.zero,vec(90,0,0),function()return false end))
+demo.quest=nil
+workspace.CurrentCamera=nil
+print("PASS camera restore, boss exclusion, route")
+end
 local wall,water=false,false
 local OverlapParams={new=function()return {}end}
 Enum.RaycastFilterType={Exclude=1}
@@ -76,6 +107,25 @@ assert(not hub.isSnowBandit("Snowman") and not hub.isSnowBandit("Desert Bandit")
 assert(hub.needsFarmTravel(5.2,false))
 for _,d in ipairs({5.2,2.9,7.6,10.5}) do assert(not hub.needsFarmTravel(d,true)) end
 assert(hub.needsFarmTravel(13,true))
+do
+local skippedNPCs={}
+local time=10
+local os={clock=function()return time end}
+${section('local function stalled','local npcHeight =')}
+local target,life,watch={},{Health=500},{}
+assert(not stalled(target,life,watch,true,true))
+time=14 life.Health=450
+assert(not stalled(target,life,watch,true,true))
+time=19
+assert(stalled(target,life,watch,true,true) and skippedNPCs[target].untilTime==22)
+assert(stalled(target,life,watch,true,false) and skippedNPCs[target].untilTime==34)
+local body={}
+assert(hub.canAdjustMob(body,vector.zero,0))
+assert(hub.canAdjustMob(body,vector.zero,0.4))
+assert(not hub.canAdjustMob(body,vector.zero,0.75,false))
+assert(hub.canAdjustMob(body,vector.zero,0.75,true))
+print("PASS cooldown, crowding, HP progress")
+end
 local dummy={}
 assert(hub.canAdjustMob(dummy,vector.zero,0))
 assert(not hub.canAdjustMob(dummy,vector.zero,0.22))
@@ -87,7 +137,9 @@ enemy.Name="NPC" part.Parent=enemy enemy.Parent=enemies life.Parent=enemy
 part.Position=vector.zero
 local function fighting()return true end
 local function inArea()return true end
+local village=false
 do
+local village=false
 local monkeys=false
 local snowBandits=true
 local mission={NameMon="Snow Bandits",Ms="Snow Bandit [Lv. 90]"}

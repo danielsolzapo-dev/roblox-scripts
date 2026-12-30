@@ -648,6 +648,7 @@ function Window:Destroy()
         local ok,err=pcall(fn)
         if not ok then warn("[SK HUB] Destroy "..name..": "..tostring(err)) end
     end
+    guarded("restoreFarmView",self.restoreFarmView)
     guarded("endObservation",self.endObservation)
     guarded("flushOptions",self.flushOptions)
     if self.dirty and self.persist then

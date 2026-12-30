@@ -48,9 +48,9 @@ function hub.needsFarmTravel(distance,following)
 end
 
 local corrections=setmetatable({}, {__mode="k"})
-function hub.canAdjustMob(body,goal,now)
+function hub.canAdjustMob(body,goal,now,crowded)
     local last=corrections[body]
-    if last and (goal-last.goal).Magnitude<1 and now-last.time<last.delay then return false end
+    if last and (goal-last.goal).Magnitude<1 and now-last.time<(crowded and 0.3 or last.delay) then return false end
     local repeatMove=last and (goal-last.goal).Magnitude<1 and now-last.time<2
     corrections[body]={goal=goal,time=now,delay=repeatMove and math.min(1.2,last.delay*2) or 0.35}
     return true

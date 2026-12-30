@@ -87,6 +87,15 @@ do
     tweenToQuest=function(root,target,valid)
         if not hub:crossCity(root,target,valid) then return false end
         hub.farmLog("TWEEN",tostring(root.Position).." -> "..tostring(target.Position))
+        if demo.AutoFarmLevel and hub.villageFarm(demo.quest) and not hub.teacherTrip and not hub.pvpTarget
+            and (root.Position-target.Position).Magnitude<650 then
+            local a,b=hub.villageWaypoints(root,target)
+            if a then
+                for _,p in ipairs({a,b}) do
+                    if not valid() or not directTween(root,CFrame.new(p),valid) then return false end
+                end
+            end
+        end
         local arrived=directTween(root,target,valid)
         hub.farmLog("TWEEN",arrived and "chegou" or "interrompido")
         return arrived
