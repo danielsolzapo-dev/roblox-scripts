@@ -189,14 +189,16 @@ onFarmLevel=function(enabled)
                     lastCombatPoint,pointHeight=away,hub.farmHeight()
                 end
                 if monkeys and route then pending=nil end
-                if prison and route and pending and pending.reason=="Obstáculo" then
-                    pending=nil
-                    if not lastCombatPoint then nextMove=0 end
-                end
+                if prison and route then pending=nil end
                 if pending then
                     status((pending.reason or "Alvo em pausa").." • nova tentativa em "..math.max(1,math.ceil(pending.untilTime-os.clock())).."s")
                 else
-                    status("Procurando "..mission.NameMon..(monkeys and route and (" • ponto "..index.."/"..#route) or ""))
+                    local shown=index
+                    if prison and route and lastCombatPoint and os.clock()<nextMove then
+                        shown=(index-2)%#route+1
+                    end
+                    local suffix=(monkeys or prison) and route and (" • ponto "..shown.."/"..#route) or ""
+                    status("Procurando "..mission.NameMon..suffix)
                 end
                 if pending and not lastCombatPoint then
                     lastCombatPoint,pointHeight=root.CFrame,hub.farmHeight()
@@ -204,21 +206,9 @@ onFarmLevel=function(enabled)
                     local base=mission.CFrameMon or root.CFrame
                     if route then base=route[index] end
                     pointHeight=hub.farmHeight()
-                    if prison and route then
-                        local params=RaycastParams.new()
-                        params.RespectCanCollide=true
-                        params.FilterType=Enum.RaycastFilterType.Exclude
-                        params.FilterDescendantsInstances={character,enemies,workspace:FindFirstChild("NPCs")}
-                        local point,height=hub.prisonPoint(base.Position,params,inArea)
-                        if not point then
-                            index=index%#route+1
-                            task.wait(0.25)
-                            continue
-                        end
-                        base=CFrame.new(point)
-                        pointHeight=height
-                    end
-                    local waitPoint=base+Vector3.new(0,pointHeight,0)
+                    -- O piso pode ainda não estar carregado enquanto o jogador está no guarda.
+                    -- A altura e a validação do espaço de combate só entram após achar um alvo.
+                    local waitPoint=prison and base or base+Vector3.new(0,pointHeight,0)
                     if not tweenToQuest(root,waitPoint,fighting) or not fighting() then break end
                     lastCombatPoint=waitPoint
                     if route then

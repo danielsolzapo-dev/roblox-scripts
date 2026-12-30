@@ -31,6 +31,32 @@ for level=9,15 do
         end
     else assert(q.NameMon~="Monkey") end
 end
+for _,level in ipairs({190,210}) do
+    local mission=CheckQuest(level,2753915549)
+    local route=mission.patrol
+    assert(mission.NaemQuest=="PrisonerQuest" and #route==5)
+    local prison,monkeys=true,false
+    local index,nextMove,lastCombatPoint,pointHeight=1,0,nil,nil
+    local now,calls,label=0,0,""
+    local os={clock=function()return now end}
+    local root={CFrame=mission.CFrameQuest}
+    local hub={farmHeight=function()return 20 end}
+    local function fighting()return true end
+    local function status(msg)label=msg end
+    local function tweenToQuest(_,goal)
+        calls+=1
+        assert(goal==route[(calls-1)%5+1] and goal~=mission.CFrameQuest)
+        return true
+    end
+    for i=1,12 do
+        local pending=i>1 and {reason="Obstáculo"} or nil
+        ${section('if monkeys and route then pending=nil end','                if lastCombatPoint then\n                    local function holdPosition')}
+        assert(calls==math.ceil(i/2) and label:find("ponto",1,true))
+        now+=1
+    end
+    assert(calls==6)
+end
+print("PASS Prisoner patrol, exact CFrames, cooldown and wraparound")
 print("PASS DesertQuest and JungleQuest")
 end
 local extraOptions,hub,demo={},{},{}
